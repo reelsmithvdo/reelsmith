@@ -2,10 +2,15 @@
   "adsenseClient": "",
   "author": {
     "name": "Mofizul",
-    "jobTitle": "Software Engineer",
+    "jobTitle": "CTO and Software Engineer",
+    "worksFor": {
+      "name": "Algo Matryx",
+      "url": "https://algomatryx.com/"
+    },
     "url": "https://mofizul.com/",
     "image": "/assets/brand/author-mofizul.webp",
     "sameAs": [
+      "https://www.linkedin.com/in/mofizul21/",
       "https://github.com/mofizul21"
     ]
   }

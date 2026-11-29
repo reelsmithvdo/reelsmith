@@ -103,7 +103,7 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   FAQ section (`<h2>Frequently asked questions|FAQ|Questions</h2>` + `<h3>` questions) and from `/docs/faq/` (every H2);
   `HowTo` from "Step N:" H2s (tutorials also "N. …"), else the first `<ol>` with 3+ items (tools: under "How to…");
   `AboutPage`; Organization with `parentOrganization` Algo Matryx. Keep FAQ headings in that shape when writing posts.
-- **Author:** `content/site.json` `author` (Mofizul, Software Engineer, mofizul.com, GitHub, photo
+- **Author:** `content/site.json` `author` (Mofizul, CTO and Software Engineer at Algo Matryx, mofizul.com, LinkedIn, GitHub, photo
   `src/assets/brand/author-mofizul.webp`) → byline + author box on articles, `Person` in the schema of articles and docs.
 - `/llms.txt` generated on every build (key facts + all pages). Keep its "Key facts" true when features change.
 - Real dates: `content/lastmod.json` (content hash per page) gives sitemap `lastmod` / docs `dateModified`;
