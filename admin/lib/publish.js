@@ -10,6 +10,7 @@ import { getSettings, setSettings } from './db.js';
 import { effectiveStatus, allPosts, listCategories } from './posts.js';
 import { readMedia } from './media.js';
 import { submitSitemap } from './google.js';
+import { changedUrls, submitIndexNow } from './indexnow.js';
 import { shareNewPosts } from './facebook.js';
 
 const ROOT = () => path.resolve(process.cwd(), '..');
@@ -101,7 +102,15 @@ export async function maybeSubmitSitemap() {
   let r;
   try { r = await submitSitemap(); } catch (e) { r = { ok: false, error: e.message }; }
   const $set = { lastSitemapSubmit: { at: new Date(), ok: r.ok, error: r.error || '' } };
+  // IndexNow (Bing & co.): the pages changed since the last successful IndexNow submission.
+  let n;
+  try {
+    const last = site.lastIndexNow && site.lastIndexNow.ok ? new Date(site.lastIndexNow.at).toISOString().slice(0, 10) : '';
+    n = await submitIndexNow(await changedUrls(last));
+  } catch (e) { n = { ok: false, count: 0, error: e.message }; }
+  $set.lastIndexNow = n.ok ? { at: new Date(), ok: true, count: n.count } : { ...(site.lastIndexNow || {}), ok: !!(site.lastIndexNow && site.lastIndexNow.ok), error: n.error, failedAt: new Date() };
   await setSettings(r.ok ? { ...$set, sitemapPending: undefined } : $set);
+  r.indexNow = n;
   return r;
 }
 
@@ -110,7 +119,7 @@ export async function publishSite() {
   const $set = { lastPublish: { at: new Date(), posts: result.posts, ok: result.ok, mode: result.mode, log: String(result.log || '').slice(-2000) } };
   if (result.commit) $set.sitemapPending = new Date(); // a new commit → the live sitemap is about to change
   await setSettings($set);
-  if (result.mode === 'github') { const s = await maybeSubmitSitemap(); if (s) result.sitemap = s.ok ? 'submitted to Google' : 'Google: ' + s.error; }
+  if (result.mode === 'github') { const s = await maybeSubmitSitemap(); if (s) { result.sitemap = s.ok ? 'submitted to Google' : 'Google: ' + s.error; if (s.indexNow) result.indexNow = s.indexNow.ok ? `${s.indexNow.count} URLs sent to IndexNow` : s.indexNow.error; } }
   // Facebook: share posts that just went live (only online, and only once their page is live — usually the next hourly run).
   if (result.mode === 'github') { try { const f = await shareNewPosts(); if (f) result.facebook = f; } catch (e) { result.facebook = { error: e.message }; } }
   return result;

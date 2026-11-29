@@ -29,6 +29,67 @@ const csp = (base) => !ADSENSE ? base : base
   .replace(/img-src ([^;]+)/, 'img-src $1 https:')
   .replace(/object-src/, `frame-src${ADS_CSP.frame}; object-src`);
 const adsMeta = ADSENSE ? `<meta name="google-adsense-account" content="${ADSENSE}">\n` : '';
+// IndexNow (Bing, Yandex, Seznam…): the key is public by design — it only proves we own the site. The file
+// /<key>.txt is written below; admin/lib/indexnow.js sends changed URLs after each publish. Keep both in sync.
+const INDEXNOW_KEY = 'dd8a04526feefacd0ecbed90af6f4b4e';
+
+// ---------------------------------------------------------------- AEO: author, organization, structured data
+// Author of articles, tutorials and docs (content/site.json "author"): a visible byline + schema.org Person.
+const AUTHOR = SITE.author && SITE.author.name ? SITE.author : null;
+const PERSON = AUTHOR ? { '@type': 'Person', name: AUTHOR.name, jobTitle: AUTHOR.jobTitle || undefined, url: AUTHOR.url || undefined, image: AUTHOR.image ? 'https://reelsmithapp.com' + AUTHOR.image : undefined, sameAs: AUTHOR.sameAs && AUTHOR.sameAs.length ? AUTHOR.sameAs : undefined } : null;
+const MAKER = { '@type': 'Organization', name: 'Algo Matryx', url: 'https://algomatryx.com/' };
+const ORG = { '@type': 'Organization', name: 'Reelsmith', url: 'https://reelsmithapp.com/', logo: 'https://reelsmithapp.com/assets/brand/logo-mark-1024.png', email: 'reelsmith.vdo@gmail.com',
+  sameAs: ['https://www.youtube.com/@ReelSmithVdo', 'https://www.facebook.com/reelsmithvdo/', 'https://www.reddit.com/user/reelsmithvdo/'], parentOrganization: MAKER };
+const PUBLISHER = { '@type': 'Organization', name: 'Reelsmith', url: 'https://reelsmithapp.com/', logo: { '@type': 'ImageObject', url: 'https://reelsmithapp.com/assets/icon-256.png' } };
+const textOf = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;|&rsquo;/g, '’').replace(/\s+/g, ' ').replace(/ ([.,;:!?])/g, '$1').trim();
+const clip = (t, n) => (t.length <= n ? t : t.slice(0, t.lastIndexOf(' ', n - 1)) + '…');
+// FAQPage from the visible FAQ section: <h2>Frequently asked questions|FAQ|Questions</h2> then <h3>question</h3> + answer.
+// whole = true: every <h2> of the page is a question (the docs FAQ page).
+function faqLd(html, whole = false) {
+  let qs = [];
+  if (whole) qs = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2|$)/g)];
+  else {
+    const m = html.match(/<h2[^>]*>\s*(?:frequently asked questions|faqs?|questions|common questions)\b[^<]*<\/h2>([\s\S]*?)(?=<h2|$)/i);
+    if (m) qs = [...m[1].matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3|$)/g)];
+  }
+  const items = qs.map((q) => [textOf(q[1]), textOf(q[2])]).filter(([q, a]) => q && a);
+  if (items.length < 2) return null;
+  return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: clip(a, 1000) } })) };
+}
+// HowTo from the visible steps: numbered <h2>s ("Step 1: …" — or "1. …" when numbered = true), else the first <ol>
+// with 3+ items (under an <h2> matching olUnder, when given).
+function howToLd(html, { name, description, url, image, numbered = false, olUnder = null }) {
+  const re = numbered ? /^(?:step\s*\d+\s*[:.\-–]|\d+\.)\s*/i : /^step\s*\d+\s*[:.\-–]\s*/i;
+  const secs = [...html.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2|$)/g)];
+  let steps = secs.filter((s) => re.test(textOf(s[2]))).map((s) => {
+    const t = textOf(s[3]);
+    return { '@type': 'HowToStep', name: textOf(s[2]).replace(re, ''), text: clip(t || textOf(s[2]), 500), url: url + '#' + s[1] };
+  });
+  if (steps.length < 3) {
+    steps = [];
+    for (const s of secs) {
+      if (olUnder && !olUnder.test(textOf(s[2]))) continue;
+      const ol = s[3].match(/<ol[^>]*>([\s\S]*?)<\/ol>/);
+      const lis = ol ? [...ol[1].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((x) => textOf(x[1])).filter(Boolean) : [];
+      if (lis.length >= 3) { steps = lis.map((t, i) => ({ '@type': 'HowToStep', position: i + 1, text: clip(t, 500), url: url + '#' + s[1] })); if (olUnder) name = textOf(s[2]); break; }
+    }
+  }
+  if (steps.length < 3) return null;
+  return { '@context': 'https://schema.org', '@type': 'HowTo', name, description, url, image: image || undefined, step: steps };
+}
+const authorByline = () => (AUTHOR ? `By <a href="${esc(AUTHOR.url || '/about/')}" rel="author">${esc(AUTHOR.name)}</a>` : '');
+const authorBox = () => (!AUTHOR ? '' : `<aside class="author-box" aria-label="About the author">${AUTHOR.image ? `<img src="${esc(AUTHOR.image)}" alt="${esc(AUTHOR.name)}" width="64" height="64" loading="lazy" decoding="async">` : ''}<div><strong>Written by ${AUTHOR.url ? `<a href="${esc(AUTHOR.url)}" rel="author">${esc(AUTHOR.name)}</a>` : esc(AUTHOR.name)}</strong>${AUTHOR.jobTitle ? `<span>${esc(AUTHOR.jobTitle)}</span>` : ''}${[AUTHOR.url, ...(AUTHOR.sameAs || [])].filter(Boolean).length ? `<span class="author-links">${[AUTHOR.url, ...(AUTHOR.sameAs || [])].filter(Boolean).map((u) => `<a href="${esc(u)}" rel="me noopener" target="_blank">${esc(u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>`).join(' · ')}</span>` : ''}</div></aside>`);
+
+// Real "last changed" dates (sitemap lastmod, dateModified): content/lastmod.json keeps a hash of each page's
+// content; the date moves only when the content changes. Commit the file after `npm run site`.
+const LASTMOD_FILE = path.join(CONTENT, 'lastmod.json');
+const lastmodOld = fs.existsSync(LASTMOD_FILE) ? JSON.parse(fs.readFileSync(LASTMOD_FILE, 'utf8')) : {};
+const lastmodNew = {};
+function changedOn(key, content) {
+  const h = require('crypto').createHash('sha1').update(String(content)).digest('hex').slice(0, 12);
+  const old = lastmodOld[key];
+  return (lastmodNew[key] = old && old.h === h ? old : { h, d: TODAY }).d;
+}
 
 // ---------------------------------------------------------------- help content
 const ctx = { globalThis: {} }; ctx.window = ctx.globalThis; vm.createContext(ctx);
@@ -183,10 +244,11 @@ const fmtDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { 
 
 // ---------------------------------------------------------------- write helpers
 const written = [];
-function write(urlPath, html, { priority = 0.6, lastmod = TODAY, sitemap = true } = {}) {
+function write(urlPath, html, { priority = 0.6, lastmod, sitemap = true } = {}) {
   const file = urlPath.endsWith('/') ? path.join(SRC, urlPath, 'index.html') : path.join(SRC, urlPath);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, html);
+  if (!lastmod && sitemap) lastmod = changedOn(urlPath, (html.match(/<main id="main">([\s\S]*?)<\/main>/) || [, html])[1]);
   if (sitemap) written.push({ loc: ORIGIN + urlPath, lastmod, priority });
 }
 for (const d of GENERATED) fs.rmSync(path.join(SRC, d), { recursive: true, force: true });
@@ -210,7 +272,10 @@ ${markdown(a.body, 'docs/' + a.id)}
 ${cta}
 </article>
 </div>`;
-  write(p, layout({ title: a.title, description: describe(a.body), urlPath: p, body, section: '/docs/', jsonld: [crumbs(bc), { '@context': 'https://schema.org', '@type': 'TechArticle', headline: a.title, description: describe(a.body), url: ORIGIN + p, dateModified: TODAY, publisher: { '@type': 'Organization', name: 'Reelsmith', logo: { '@type': 'ImageObject', url: ORIGIN + '/assets/icon-256.png' } } }] }), { priority: 0.5 });
+  const modified = changedOn(p, a.title + '\n' + a.body);
+  const ld = [crumbs(bc), { '@context': 'https://schema.org', '@type': 'TechArticle', headline: a.title, description: describe(a.body), url: ORIGIN + p, dateModified: modified, author: PERSON || PUBLISHER, publisher: PUBLISHER }];
+  if (a.id === 'faq') { const f = faqLd(markdown(a.body, 'docs/' + a.id), true); if (f) ld.push(f); }
+  write(p, layout({ title: a.title, description: describe(a.body), urlPath: p, body, section: '/docs/', jsonld: ld }), { priority: 0.5, lastmod: modified });
 });
 write('/docs/', layout({
   title: 'Reelsmith Documentation', description: 'Everything about editing in Reelsmith: importing, the timeline, titles, effects, color, audio, captions and exporting.',
@@ -285,7 +350,7 @@ function articlePage(kind, a) {
   const bc = [[kind === 'tutorial' ? 'Tutorials' : 'Blog', base], [a.title, p]];
   const bodyHtml = a.html != null ? enhanceHtml(a.html) : markdown(a.body, base + a.slug); // admin posts are stored as clean HTML
   const words = bodyHtml.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  const meta = [a.date ? `<time datetime="${a.date}">${fmtDate(a.date)}</time>` : '', a.categoryName ? esc(a.categoryName) : '', `${Math.max(1, Math.round(words / 220))} min read`].filter(Boolean).join(' · ');
+  const meta = [authorByline(), a.date ? `<time datetime="${a.date}">${fmtDate(a.date)}</time>` : '', a.categoryName ? esc(a.categoryName) : '', `${Math.max(1, Math.round(words / 220))} min read`].filter(Boolean).join(' · ');
   const body = `<div class="wrap narrow"><article class="prose">
 ${crumbHtml(bc)}
 <h1>${esc(a.title)}</h1>
@@ -294,12 +359,16 @@ ${crumbHtml(bc)}
 ${a.html != null && a.image && !bodyHtml.includes(a.image) ? `<figure class="hero-img"><img src="${esc(a.image)}" alt="${esc(a.imageAlt || a.title)}"${sizeAttr(a.image)} fetchpriority="high"></figure>` : ''}
 ${tocHtml(bodyHtml)}
 ${bodyHtml}
+${authorBox()}
 ${cta}
 ${relatedHtml(kind, a)}
 </article></div>`;
-  const ld = { '@context': 'https://schema.org', '@type': kind === 'tutorial' ? 'TechArticle' : 'BlogPosting', headline: a.title, description: a.description, url: ORIGIN + p, image: ORIGIN + (a.image || '/assets/og.jpg'), datePublished: a.date, dateModified: a.updated || a.date, author: { '@type': 'Organization', name: 'Reelsmith' }, publisher: { '@type': 'Organization', name: 'Reelsmith', logo: { '@type': 'ImageObject', url: ORIGIN + '/assets/icon-256.png' } } };
+  const ld = { '@context': 'https://schema.org', '@type': kind === 'tutorial' ? 'TechArticle' : 'BlogPosting', headline: a.title, description: a.description, url: ORIGIN + p, image: ORIGIN + (a.image || '/assets/og.jpg'), datePublished: a.date, dateModified: a.updated || a.date, author: PERSON || PUBLISHER, publisher: PUBLISHER };
   if (a.keywords && a.keywords.length) ld.keywords = a.keywords.join(', ');
-  write(p, layout({ title: a.metaTitle || a.title, description: a.description, urlPath: p, body, section: base, ogType: 'article', image: a.image, jsonld: [crumbs(bc), ld] }), { priority: 0.8, lastmod: a.updated || a.date || TODAY });
+  // HowTo only for real how-to pages: tutorials, and blog posts titled "How to…" or with "Step N" headings.
+  const isHowTo = kind === 'tutorial' || /^how to/i.test(a.title) || /<h2 id="[^"]+">\s*Step\s*\d/i.test(bodyHtml);
+  const extra = [faqLd(bodyHtml), isHowTo && howToLd(bodyHtml, { name: a.title, description: a.description, url: ORIGIN + p, image: a.image && ORIGIN + a.image, numbered: kind === 'tutorial' })].filter(Boolean);
+  write(p, layout({ title: a.metaTitle || a.title, description: a.description, urlPath: p, body, section: base, ogType: 'article', image: a.image, jsonld: [crumbs(bc), ld, ...extra] }), { priority: 0.8, lastmod: a.updated || a.date || TODAY });
 }
 tutorials.forEach((a) => articlePage('tutorial', a));
 posts.forEach((a) => articlePage('blog', a));
@@ -318,18 +387,20 @@ for (const t of tools) {
   const bc = [['Tools', '/tools/'], [t.title, p]];
   const open = `<p class="hero-cta"><a class="btn big" href="/?tool=${t.tool}">Open the tool — free</a></p>`;
   const others = tools.filter((x) => x !== t).slice(0, 6);
+  const toolHtml = enhanceHtml(markdown(t.body, p));
   const body = `<div class="wrap narrow"><article class="prose">
 ${crumbHtml(bc)}
 <h1>${esc(t.title)}</h1>
 <p class="lead">${inline(t.description)}</p>
 ${open}
 ${t.image ? `<figure class="hero-img"><img src="${esc(t.image)}" alt="${esc(t.imageAlt || t.title)}"${sizeAttr(t.image)} fetchpriority="high"></figure>` : ''}
-${enhanceHtml(markdown(t.body, p))}
+${toolHtml}
 ${cta}
 <section class="related"><h2>More free tools</h2><ul>${others.map((x) => `<li><a href="/tools/${x.slug}/">${esc(x.title)}</a></li>`).join('')}</ul></section>
 </article></div>`;
-  const ld = { '@context': 'https://schema.org', '@type': 'WebApplication', name: `${t.title} — Reelsmith`, url: ORIGIN + p, description: t.description, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, image: ORIGIN + (t.image || '/assets/og.jpg') };
-  write(p, layout({ title: t.metaTitle || t.title, description: t.description, urlPath: p, body, section: '/tools/', image: t.image, jsonld: [crumbs(bc), ld] }), { priority: 0.8 });
+  const ld = { '@context': 'https://schema.org', '@type': 'WebApplication', name: `${t.title} — Reelsmith`, url: ORIGIN + p, description: t.description, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, image: ORIGIN + (t.image || '/assets/og.jpg'), creator: MAKER };
+  const extra = [howToLd(toolHtml, { name: t.title, description: t.description, url: ORIGIN + p, image: t.image && ORIGIN + t.image, olUnder: /^how to/i }), faqLd(toolHtml)].filter(Boolean);
+  write(p, layout({ title: t.metaTitle || t.title, description: t.description, urlPath: p, body, section: '/tools/', image: t.image, jsonld: [crumbs(bc), ld, ...extra] }), { priority: 0.8 });
 }
 write('/tools/', layout({ title: 'Free Online Video Tools', description: 'Free online video tools that run in your browser: add subtitles, trim, merge, crop, resize, rotate, compress, speed up, reverse and more. Nothing is uploaded.', urlPath: '/tools/', section: '/tools/', jsonld: [itemList('Free Online Video Tools', tools, '/tools/')],
   body: `<div class="wrap"><h1>Free online video tools</h1><p class="lead">Quick jobs, done in your browser. Each tool opens the full editor with a short guide — your files are never uploaded.</p><div class="cards">${tools.map((t) => `<a class="card" href="/tools/${t.slug}/"><h2>${esc(t.title)}</h2><p>${esc(t.description)}</p></a>`).join('')}</div>${cta}</div>` }), { priority: 0.9 });
@@ -339,7 +410,9 @@ for (const id of ['about', 'privacy', 'terms']) {
   const pg = pages[id];
   if (!pg) throw new Error('content/pages/' + id + '.md missing');
   const p = `/${id}/`;
-  write(p, layout({ title: pg.title, description: pg.description, urlPath: p, body: `<div class="wrap narrow"><article class="prose"><h1>${esc(pg.title)}</h1>${pg.updated ? `<p class="meta">Last updated ${fmtDate(pg.updated)}</p>` : ''}${markdown(pg.body, p)}</article></div>` }), { priority: 0.3, lastmod: pg.updated || TODAY });
+  const jsonld = id !== 'about' ? [] : [{ '@context': 'https://schema.org', '@type': 'AboutPage', name: pg.title, description: pg.description, url: ORIGIN + p, mainEntity: ORG,
+    about: { '@type': 'SoftwareApplication', name: 'Reelsmith', url: ORIGIN + '/', applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, creator: MAKER } }];
+  write(p, layout({ title: pg.title, description: pg.description, urlPath: p, jsonld, body: `<div class="wrap narrow"><article class="prose"><h1>${esc(pg.title)}</h1>${pg.updated ? `<p class="meta">Last updated ${fmtDate(pg.updated)}</p>` : ''}${markdown(pg.body, p)}</article></div>` }), { priority: 0.3, lastmod: pg.updated || undefined });
 }
 // Contact page: a form posting to /api/contact (worker/index.js → Brevo), with src/contact.js.
 {
@@ -369,10 +442,9 @@ const feat = pages.features;
 if (!feat) throw new Error('content/pages/features.md missing');
 write('/features/', layout({
   title: feat.title, description: feat.description, urlPath: '/features/', section: '/features/',
-  jsonld: [{ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Reelsmith', applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser (Chrome, Edge, Safari, Firefox)', url: ORIGIN + '/', description: feat.description, image: ORIGIN + '/assets/og.jpg', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
+  jsonld: [{ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Reelsmith', applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser (Chrome, Edge, Safari, Firefox)', url: ORIGIN + '/', description: feat.description, image: ORIGIN + '/assets/og.jpg', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, creator: MAKER },
     { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Reelsmith', url: ORIGIN + '/' },
-    { '@context': 'https://schema.org', '@type': 'Organization', name: 'Reelsmith', url: ORIGIN + '/', logo: ORIGIN + '/assets/brand/logo-mark-1024.png', email: 'reelsmith.vdo@gmail.com',
-      sameAs: ['https://www.youtube.com/@ReelSmithVdo', 'https://www.facebook.com/reelsmithvdo/', 'https://www.reddit.com/user/reelsmithvdo/'] }],
+    { '@context': 'https://schema.org', ...ORG }],
   body: `<section class="hero"><div class="wrap">
 <h1>${esc(feat.headline || feat.title)}</h1>
 <p class="lead">${inline(feat.subhead || feat.description)}</p>
@@ -387,9 +459,54 @@ ${feat.hero ? `<img class="hero-shot" src="${feat.hero}" alt="The Reelsmith edit
 write('/404.html', layout({ title: 'Page not found', description: 'This page does not exist.', urlPath: '/404.html', body: `<div class="wrap narrow"><h1>Page not found</h1><p class="lead">That page doesn’t exist (any more). Try the <a href="/docs/">documentation</a>, the <a href="/tutorials/">tutorials</a>, or <a href="/">open the editor</a>.</p></div>` }).replace('<link rel="canonical" href="https://reelsmithapp.com/404.html">', '<meta name="robots" content="noindex">'), { sitemap: false });
 
 // ---------------------------------------------------------------- sitemap + robots
-const all = [{ loc: ORIGIN + '/', lastmod: TODAY, priority: 1.0 }, ...written];
+const homeIntro = (fs.readFileSync(path.join(SRC, 'index.html'), 'utf8').match(/<div id="intro"[\s\S]*?\n  <\/div>\n/) || [''])[0].replace(/\?v=[0-9a-f]+/g, '');
+const all = [{ loc: ORIGIN + '/', lastmod: changedOn('/', homeIntro), priority: 1.0 }, ...written];
 fs.writeFileSync(path.join(SRC, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><priority>${u.priority.toFixed(1)}</priority></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(SRC, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
+fs.writeFileSync(path.join(SRC, INDEXNOW_KEY + '.txt'), INDEXNOW_KEY);
+for (const k of Object.keys(lastmodOld)) if (!lastmodNew[k] && !k.startsWith('/')) lastmodNew[k] = lastmodOld[k];
+const sortedLastmod = Object.fromEntries(Object.keys(lastmodNew).sort().map((k) => [k, lastmodNew[k]]));
+if (JSON.stringify(sortedLastmod) !== JSON.stringify(lastmodOld)) fs.writeFileSync(LASTMOD_FILE, JSON.stringify(sortedLastmod, null, 1) + '\n');
+
+// ---------------------------------------------------------------- llms.txt (https://llmstxt.org): a plain-text map for AI answer engines
+{
+  const li = (title, href, desc) => `- [${title}](${ORIGIN}${href})${desc ? ': ' + desc.replace(/\s+/g, ' ').trim() : ''}`;
+  const txt = `# Reelsmith
+
+> Reelsmith (${ORIGIN}/) is a free online video editor that runs entirely in the web browser. Editing, auto captions and export happen on the user's own device — videos are never uploaded. No sign-up, no watermark, no time limit. It works in Chrome, Edge, Safari and Firefox on computers, tablets and phones.
+
+Key facts:
+- Price: free (paid for by ads on the website pages, never inside the editor).
+- Privacy: media files stay on the user's computer; nothing is uploaded to a server.
+- Features: multi-track timeline, titles and animated text, transitions, effects, color correction, keyframes, masks, audio tools (auto ducking, noise gate, de-hum, sound effects), automatic captions (Whisper speech-to-text running locally), export to MP4, WebM, GIF, M4A and WAV.
+- No AI features apart from local speech-to-text for captions.
+- Made by Algo Matryx (https://algomatryx.com/). Contact: reelsmith.vdo@gmail.com, ${ORIGIN}/contact/
+
+## Main pages
+${li('Open the editor', '/', 'the editor itself (homepage)')}
+${li('Features', '/features/', feat.description)}
+${li('About Reelsmith', '/about/', pages.about.description)}
+${li('Troubleshooting and FAQ', '/docs/faq/', 'answers to common problems')}
+
+## Free online video tools
+${tools.map((t) => li(t.title, `/tools/${t.slug}/`, t.description)).join('\n')}
+
+## Tutorials
+${tutorials.map((a) => li(a.title, `/tutorials/${a.slug}/`, a.description)).join('\n')}
+
+## Blog
+${posts.map((a) => li(a.title, `/blog/${a.slug}/`, a.description)).join('\n')}
+
+## Documentation
+${ordered.map((a) => li(a.title, `/docs/${a.id}/`, describe(a.body, 140))).join('\n')}
+
+## Optional
+${li('Privacy Policy', '/privacy/')}
+${li('Terms of Use', '/terms/')}
+${li('Sitemap', '/sitemap.xml')}
+`;
+  fs.writeFileSync(path.join(SRC, 'llms.txt'), txt);
+}
 
 // ---------------------------------------------------------------- search index (src/search.js)
 // Small JSON list of every page worth finding. "k" = extra words to match (headings, opening text) that aren't shown.

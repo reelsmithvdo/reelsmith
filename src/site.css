@@ -151,3 +151,9 @@ h3 { font-size: 19px; margin: 24px 0 8px; }
 .prose th, .prose td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; white-space: nowrap; }
 .prose thead th { background: var(--panel); color: var(--text); font-weight: 650; }
 .prose tbody tr:nth-child(even) td { background: var(--bg-2); }
+/* Author box under articles (scripts/build-site.js authorBox) */
+.author-box { display: flex; gap: 14px; align-items: center; margin: 30px 0 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.author-box img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; margin: 0; }
+.author-box div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.author-box span { color: var(--text-3); font-size: 14px; }
+.author-links { overflow-wrap: anywhere; }

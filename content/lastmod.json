@@ -1,0 +1,334 @@
+{
+ "/": {
+  "h": "bd3b1cf3b7fa",
+  "d": "2026-11-29"
+ },
+ "/about/": {
+  "h": "3fa9ba571044",
+  "d": "2026-11-29"
+ },
+ "/blog/": {
+  "h": "b6dfd02ef4c9",
+  "d": "2026-11-29"
+ },
+ "/contact/": {
+  "h": "b338f1eacc24",
+  "d": "2026-11-29"
+ },
+ "/docs/": {
+  "h": "03699d8c7cd7",
+  "d": "2026-11-29"
+ },
+ "/docs/adjustment-layers/": {
+  "h": "72e3beff743a",
+  "d": "2026-11-29"
+ },
+ "/docs/animations/": {
+  "h": "0a708ea90aee",
+  "d": "2026-11-29"
+ },
+ "/docs/apply-effects/": {
+  "h": "c009da03c495",
+  "d": "2026-11-29"
+ },
+ "/docs/audio-effects/": {
+  "h": "b360b286bc53",
+  "d": "2026-11-29"
+ },
+ "/docs/audio-mixing/": {
+  "h": "d4a5aa2bdd83",
+  "d": "2026-11-29"
+ },
+ "/docs/audio-transitions/": {
+  "h": "3f832b1ac05d",
+  "d": "2026-11-29"
+ },
+ "/docs/audio/": {
+  "h": "ec97717510d4",
+  "d": "2026-11-29"
+ },
+ "/docs/autosave/": {
+  "h": "71bb41aea351",
+  "d": "2026-11-29"
+ },
+ "/docs/browser-edition/": {
+  "h": "cf7da8132640",
+  "d": "2026-11-29"
+ },
+ "/docs/captions/": {
+  "h": "bfe7462df191",
+  "d": "2026-11-29"
+ },
+ "/docs/clip-commands/": {
+  "h": "38e2dbe7d778",
+  "d": "2026-11-29"
+ },
+ "/docs/creative-effects/": {
+  "h": "86de06e0671a",
+  "d": "2026-11-29"
+ },
+ "/docs/creative-transitions/": {
+  "h": "2092850849cb",
+  "d": "2026-11-29"
+ },
+ "/docs/delete-gaps/": {
+  "h": "9433c5877430",
+  "d": "2026-11-29"
+ },
+ "/docs/editing-commands/": {
+  "h": "57a5b94b5cd5",
+  "d": "2026-11-29"
+ },
+ "/docs/effect-controls/": {
+  "h": "de90bda4cf73",
+  "d": "2026-11-29"
+ },
+ "/docs/effects-vs-transitions/": {
+  "h": "013a84880994",
+  "d": "2026-11-29"
+ },
+ "/docs/export-engines/": {
+  "h": "f005bdd9958b",
+  "d": "2026-11-29"
+ },
+ "/docs/export-gif-audio/": {
+  "h": "36d9d5f31885",
+  "d": "2026-11-29"
+ },
+ "/docs/export/": {
+  "h": "8ec982a2d56f",
+  "d": "2026-11-29"
+ },
+ "/docs/faq/": {
+  "h": "12c4aca50bdf",
+  "d": "2026-11-29"
+ },
+ "/docs/first-edit/": {
+  "h": "3d8a3c8df1cd",
+  "d": "2026-11-29"
+ },
+ "/docs/import/": {
+  "h": "e0dd4a79f297",
+  "d": "2026-11-29"
+ },
+ "/docs/library/": {
+  "h": "3c3cb958e4b7",
+  "d": "2026-11-29"
+ },
+ "/docs/lumetri/": {
+  "h": "d1935f2aea7b",
+  "d": "2026-11-29"
+ },
+ "/docs/markers-inout/": {
+  "h": "27431f1724db",
+  "d": "2026-11-29"
+ },
+ "/docs/masks/": {
+  "h": "cf7c6ec4f75e",
+  "d": "2026-11-29"
+ },
+ "/docs/multicam/": {
+  "h": "5e2b7af80686",
+  "d": "2026-11-29"
+ },
+ "/docs/nesting/": {
+  "h": "271f558b6ba6",
+  "d": "2026-11-29"
+ },
+ "/docs/offline-media/": {
+  "h": "0e69da614193",
+  "d": "2026-11-29"
+ },
+ "/docs/performance/": {
+  "h": "4b5fe7612d6a",
+  "d": "2026-11-29"
+ },
+ "/docs/program-monitor/": {
+  "h": "e37a66b7d5a6",
+  "d": "2026-11-29"
+ },
+ "/docs/project-panel/": {
+  "h": "7c9c6d7474c9",
+  "d": "2026-11-29"
+ },
+ "/docs/remove-background/": {
+  "h": "1d1ead11e1cf",
+  "d": "2026-11-29"
+ },
+ "/docs/saving/": {
+  "h": "68f335b99172",
+  "d": "2026-11-29"
+ },
+ "/docs/scopes/": {
+  "h": "e9d9e7fa91e7",
+  "d": "2026-11-29"
+ },
+ "/docs/select-move-trim/": {
+  "h": "e5df4d79f62d",
+  "d": "2026-11-29"
+ },
+ "/docs/sequence-settings/": {
+  "h": "7bd1f2b57b8c",
+  "d": "2026-11-29"
+ },
+ "/docs/sequences/": {
+  "h": "6512b354c2f6",
+  "d": "2026-11-29"
+ },
+ "/docs/shapes/": {
+  "h": "3888bbd35f75",
+  "d": "2026-11-29"
+ },
+ "/docs/shortcuts/": {
+  "h": "3ff5cd90aaac",
+  "d": "2026-11-29"
+ },
+ "/docs/source-monitor/": {
+  "h": "3dfa91c38749",
+  "d": "2026-11-29"
+ },
+ "/docs/splitting/": {
+  "h": "dc59313582d8",
+  "d": "2026-11-29"
+ },
+ "/docs/text-effects/": {
+  "h": "0b8214d1b2b0",
+  "d": "2026-11-29"
+ },
+ "/docs/time-tools/": {
+  "h": "9072dfa0030b",
+  "d": "2026-11-29"
+ },
+ "/docs/timeline-basics/": {
+  "h": "c3e8732459d9",
+  "d": "2026-11-29"
+ },
+ "/docs/titles/": {
+  "h": "2166a4369f9c",
+  "d": "2026-11-29"
+ },
+ "/docs/tools/": {
+  "h": "9f5a3e875a9d",
+  "d": "2026-11-29"
+ },
+ "/docs/tracking/": {
+  "h": "8886e0baab68",
+  "d": "2026-11-29"
+ },
+ "/docs/tracks/": {
+  "h": "102955113fb7",
+  "d": "2026-11-29"
+ },
+ "/docs/transitions/": {
+  "h": "e342013d8e89",
+  "d": "2026-11-29"
+ },
+ "/docs/ultra-key/": {
+  "h": "8850e2fe8767",
+  "d": "2026-11-29"
+ },
+ "/docs/unlink/": {
+  "h": "1216b8d05cf3",
+  "d": "2026-11-29"
+ },
+ "/docs/video-bg/": {
+  "h": "228cdc2e19c8",
+  "d": "2026-11-29"
+ },
+ "/docs/video-effects/": {
+  "h": "c2bbbf5d6214",
+  "d": "2026-11-29"
+ },
+ "/docs/voice-sfx/": {
+  "h": "603551b51d46",
+  "d": "2026-11-29"
+ },
+ "/docs/voiceover/": {
+  "h": "e66302a0a888",
+  "d": "2026-11-29"
+ },
+ "/docs/welcome/": {
+  "h": "e7ed7c6191b9",
+  "d": "2026-11-29"
+ },
+ "/docs/workspace/": {
+  "h": "78c732623f1b",
+  "d": "2026-11-29"
+ },
+ "/docs/zoom-scroll/": {
+  "h": "d7e9e645e95d",
+  "d": "2026-11-29"
+ },
+ "/features/": {
+  "h": "df766977eaf0",
+  "d": "2026-11-29"
+ },
+ "/tools/": {
+  "h": "0ee58eb55ce7",
+  "d": "2026-11-29"
+ },
+ "/tools/add-music-to-video/": {
+  "h": "4a25d3f44b34",
+  "d": "2026-11-29"
+ },
+ "/tools/add-subtitles-to-video/": {
+  "h": "d6133b429818",
+  "d": "2026-11-29"
+ },
+ "/tools/add-text-to-video/": {
+  "h": "0188d8c764d3",
+  "d": "2026-11-29"
+ },
+ "/tools/blur-video-background/": {
+  "h": "ac8c6dd823ef",
+  "d": "2026-11-29"
+ },
+ "/tools/compress-video/": {
+  "h": "7c60714df81f",
+  "d": "2026-11-29"
+ },
+ "/tools/crop-video/": {
+  "h": "206d12e9e862",
+  "d": "2026-11-29"
+ },
+ "/tools/extract-audio-from-video/": {
+  "h": "0b25afb57b5b",
+  "d": "2026-11-29"
+ },
+ "/tools/merge-videos/": {
+  "h": "27652333cd11",
+  "d": "2026-11-29"
+ },
+ "/tools/remove-audio-from-video/": {
+  "h": "1531843c66c6",
+  "d": "2026-11-29"
+ },
+ "/tools/resize-video/": {
+  "h": "85cb159c481d",
+  "d": "2026-11-29"
+ },
+ "/tools/reverse-video/": {
+  "h": "3710a0071f15",
+  "d": "2026-11-29"
+ },
+ "/tools/rotate-video/": {
+  "h": "2d5d0e559274",
+  "d": "2026-11-29"
+ },
+ "/tools/speed-up-video/": {
+  "h": "dfa0a09d9b1b",
+  "d": "2026-11-29"
+ },
+ "/tools/trim-video/": {
+  "h": "d05f0999b4c0",
+  "d": "2026-11-29"
+ },
+ "/tools/video-to-gif/": {
+  "h": "124bf93bf255",
+  "d": "2026-11-29"
+ },
+ "/tutorials/": {
+  "h": "af8b2f612263",
+  "d": "2026-11-29"
+ }
+}

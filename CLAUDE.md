@@ -98,6 +98,20 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
 - Known flake: touch-mode tests occasionally fail when a tap lands while the page is still busy (long-press
   logic in touch.js); re-run before assuming a regression.
 
+## AEO / answer engines (added 2026-11-29)
+- All in `scripts/build-site.js` (top: "AEO" section). Structured data: `FAQPage` from each article/tool page's visible
+  FAQ section (`<h2>Frequently asked questions|FAQ|Questions</h2>` + `<h3>` questions) and from `/docs/faq/` (every H2);
+  `HowTo` from "Step N:" H2s (tutorials also "N. …"), else the first `<ol>` with 3+ items (tools: under "How to…");
+  `AboutPage`; Organization with `parentOrganization` Algo Matryx. Keep FAQ headings in that shape when writing posts.
+- **Author:** `content/site.json` `author` (Mofizul, Software Engineer, mofizul.com, GitHub, photo
+  `src/assets/brand/author-mofizul.webp`) → byline + author box on articles, `Person` in the schema of articles and docs.
+- `/llms.txt` generated on every build (key facts + all pages). Keep its "Key facts" true when features change.
+- Real dates: `content/lastmod.json` (content hash per page) gives sitemap `lastmod` / docs `dateModified`;
+  commit it after `npm run site`.
+- **IndexNow** (Bing → ChatGPT Search/Copilot, Yandex): key file `src/<key>.txt`; `admin/lib/indexnow.js` sends pages
+  changed since the last send, together with the Google sitemap ping after each admin publish (Settings shows status).
+  After pushing docs/tool changes by hand: `cd admin && node scripts/indexnow.mjs` (today's changes; `--all`, `--since`).
+
 ## Ads / AdSense (prepared 2026-11-16)
 - One switch: `content/site.json` `"adsenseClient": "ca-pub-…"` then `npm run site`. Empty = no ad code at all.
   Set = `<meta name="google-adsense-account">` on every page (incl. the editor homepage, for AdSense site verification),

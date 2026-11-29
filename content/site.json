@@ -1,3 +1,12 @@
 {
-  "adsenseClient": ""
+  "adsenseClient": "",
+  "author": {
+    "name": "Mofizul",
+    "jobTitle": "Software Engineer",
+    "url": "https://mofizul.com/",
+    "image": "/assets/brand/author-mofizul.webp",
+    "sameAs": [
+      "https://github.com/mofizul21"
+    ]
+  }
 }
