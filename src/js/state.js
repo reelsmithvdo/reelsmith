@@ -567,8 +567,12 @@
   };
 
   // ---------- adjacency, transitions ----------
-  RS.adjacentPrev = (c, seq) => (seq || S.project.seq).clips.find((x) => x !== c && x.trackId === c.trackId && !x.disabled && Math.abs(RS.clipEnd(x) - c.start) < 1e-3) || null;
-  RS.adjacentNext = (c, seq) => (seq || S.project.seq).clips.find((x) => x !== c && x.trackId === c.trackId && !x.disabled && Math.abs(x.start - RS.clipEnd(c)) < 1e-3) || null;
+  // Clips count as touching when less than half a frame apart: starts are frame-rounded but media lengths
+  // usually aren't (a 7.9287 s clip placed after another leaves a 0.005 s gap), and a gap that small can't be
+  // seen or clicked — without this, transitions at such cuts dipped to black instead of blending.
+  const adjTol = () => 0.5 / (RS.fps() || 30);
+  RS.adjacentPrev = (c, seq) => (seq || S.project.seq).clips.find((x) => x !== c && x.trackId === c.trackId && !x.disabled && Math.abs(RS.clipEnd(x) - c.start) < adjTol()) || null;
+  RS.adjacentNext = (c, seq) => (seq || S.project.seq).clips.find((x) => x !== c && x.trackId === c.trackId && !x.disabled && Math.abs(x.start - RS.clipEnd(c)) < adjTol()) || null;
 
   RS.TRANSITIONS = [
     { id: 'dissolve', name: 'Cross Dissolve' },
@@ -876,7 +880,19 @@
   ops.extractRange = (a, b) => {
     if (b - a <= RS.EPS) return;
     const ids = targetedIds();
-    for (const tid of ids) ops.clearRange(tid, a, b);
+    // Generated clips (titles, graphics, shapes, adjustment layers) that span the whole range just get shorter —
+    // splitting them would restart their animation (e.g. a progress bar jumping back to empty).
+    const GENERATED = ['text', 'graphic', 'shape', 'solid', 'adjust'];
+    const spanning = S.project.clips.filter((c) => ids.includes(c.trackId) && GENERATED.includes(c.type)
+      && c.start < a - RS.EPS && RS.clipEnd(c) > b + RS.EPS);
+    const keep = new Set(spanning.map((c) => c.id));
+    for (const tid of ids) ops.clearRange(tid, a, b, keep);
+    for (const c of spanning) {
+      const la = a - c.start, lb = b - c.start;
+      c.duration -= b - a;
+      // keyframes inside the removed range go; later ones move up with the content
+      for (const name of Object.keys(c.kf || {})) c.kf[name] = c.kf[name].filter((k) => k.t <= la || k.t >= lb).map((k) => (k.t >= lb ? { ...k, t: k.t - (b - a) } : k));
+    }
     for (const c of S.project.clips) if (ids.includes(c.trackId) && c.start >= b - RS.EPS) c.start = Math.max(0, c.start - (b - a));
   };
   // Q: remove from the previous edit to the playhead; W: from the playhead to the next edit (closing the gap).

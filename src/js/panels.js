@@ -134,7 +134,14 @@
       e.preventDefault();
       if (!S.selectedMedia.has(m.id)) { S.selectedMedia = new Set([m.id]); PB.anchor = m.id; RS.$$('.bin-item', pbList).forEach((x) => x.classList.toggle('selected', S.selectedMedia.has(x.dataset.id))); }
       RS.contextMenu(e.clientX, e.clientY, [
-        { label: 'Add to Timeline at Playhead', disabled: offline, run: () => PB.addAtPlayhead(m.id) },
+        (() => {
+          // Several selected: add them all, one after another, in the order shown in the panel.
+          const shown = RS.$$('.bin-item[data-id]', pbList).map((x) => x.dataset.id);
+          const ids = shown.filter((id) => S.selectedMedia.has(id) && RS.getMedia(id) && !(RS.runtime[id] && RS.runtime[id].offline));
+          return ids.length > 1
+            ? { label: `Add ${ids.length} Clips to Timeline at Playhead`, run: () => PB.addAtPlayhead(ids) }
+            : { label: 'Add to Timeline at Playhead', disabled: offline, run: () => PB.addAtPlayhead(m.id) };
+        })(),
         { label: 'Open in Source Monitor', disabled: offline, run: () => RS.sourceMonitor.load(m.id) },
         { label: 'Create Multi-Camera Source Sequence…', disabled: S.selectedMedia.size < 2, run: () => RS.cmd('createMulticam') },
         { label: 'Create Proxies', disabled: m.type !== 'video', run: () => RS.proxies.create([...S.selectedMedia]) },
@@ -179,16 +186,36 @@
 
   // Put a media item on the timeline at the playhead, on the first track that is free there
   // (touch screens cannot drag from the Project panel).
-  PB.addAtPlayhead = (mediaId) => {
-    const m = RS.getMedia(mediaId);
-    if (!m) return;
-    const t = S.playhead, d = m.type === 'image' ? 5 : m.duration;
-    const kind = m.type === 'audio' ? 'audio' : 'video';
-    const free = (tr) => !tr.locked && !S.project.clips.some((c) => c.trackId === tr.id && c.start < t + d - RS.EPS && RS.clipEnd(c) > t + RS.EPS);
-    RS.commit('Add ' + m.name, () => {
-      const tr = RS.tracksOf(kind).find(free) || RS.ops.addTrack(kind);
-      RS.ops.placeMedia(m.id, tr.id, t, {});
+  // One media id, or a list: a list goes end to end from the playhead on one free track (video and images
+  // together, audio-only files on an audio track), in the given order.
+  PB.addAtPlayhead = (mediaIds) => {
+    const list = (Array.isArray(mediaIds) ? mediaIds : [mediaIds]).map(RS.getMedia).filter(Boolean);
+    if (!list.length) return;
+    const t = S.playhead;
+    const durOf = (m) => (m.type === 'image' ? 5 : m.duration);
+    const groups = { video: list.filter((m) => m.type !== 'audio'), audio: list.filter((m) => m.type === 'audio') };
+    const made = [];
+    RS.commit(list.length === 1 ? 'Add ' + list[0].name : `Add ${list.length} clips`, () => {
+      for (const kind of ['video', 'audio']) {
+        const ms = groups[kind];
+        if (!ms.length) continue;
+        const total = ms.reduce((n, m) => n + durOf(m), 0);
+        const free = (tr) => !tr.locked && !S.project.clips.some((c) => c.trackId === tr.id && c.start < t + total - RS.EPS && RS.clipEnd(c) > t + RS.EPS);
+        const tr = RS.tracksOf(kind).find(free) || RS.ops.addTrack(kind);
+        let at = t;
+        for (const m of ms) {
+          const placed = RS.ops.placeMedia(m.id, tr.id, at, {}) || [];
+          made.push(...placed);
+          // the next clip starts where this one ends (placeMedia rounds it to a frame; under half a frame
+          // apart still counts as touching, so transitions at the cut blend — RS.adjacentPrev)
+          const v = placed.find((c) => c.trackId === tr.id);
+          at = v ? RS.clipEnd(v) : at + durOf(m);
+        }
+      }
+      S.selection.clear();
+      made.forEach((c) => S.selection.add(c.id));
     });
+    if (list.length > 1) RS.toast(`Added ${list.length} clips to the timeline`, 'ok');
     if (RS.touch && RS.touch.isPhone()) RS.touch.closeSheet();
   };
 

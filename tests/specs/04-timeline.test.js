@@ -124,5 +124,57 @@ module.exports = {
       t.eq(await t.eval(`RS.tracksOf('video').length`), n + 1);
       await t.eval(`RS.cmd('undo'); 0`);
     },
+    // Bug 2026-11-30: media lengths aren't whole frames (7.9287 s) but clip starts are frame-rounded, so clips
+    // added one after another were 0.003–0.005 s apart — and a Cross Dissolve there dipped to black.
+    'a cross dissolve blends clips that are less than a frame apart': async (t) => {
+      await setup(t);
+      await t.page(() => {
+        const [a, b] = T.clips('video').sort((x, y) => x.start - y.start);
+        RS.commit('test', () => { RS.withLinked([a]).forEach((c) => { c.duration = 2.99; }); }); // B still starts at 3.0
+        T.select(b.id);
+      });
+      await t.key('d', ['mod']); // Apply Cross Dissolve (default video transition)
+      const w = await t.page(() => RS.transWindows('V1').map((x) => ({ a: !!x.A, b: !!x.B, t1: x.t1, t2: x.t2 })));
+      t.ok(w.some((x) => x.a && x.b), 'the cut is not treated as a cut between two clips: ' + JSON.stringify(w));
+      const mid = await t.page(async () => { const c = await T.frameAt(3.0); const n = await T.frameAt(1.5); return [c.r + c.g + c.b, n.r + n.g + n.b]; });
+      t.gt(mid[0], mid[1] * 0.6, 'the middle of the dissolve is dark (dip to black)');
+    },
+    'Add to Timeline at Playhead adds every selected clip, end to end': async (t) => {
+      if (t.isPhone) t.skip('the Project panel is a bottom sheet on phones; multi-select there is covered by the touch tests');
+      await t.reset();
+      await t.page(async () => {
+        const a = await T.video({ name: 'A.mp4', secs: 2, hue: 0 }), b = await T.video({ name: 'B.mp4', secs: 2, hue: 120 }), c = await T.video({ name: 'C.mp4', secs: 2, hue: 240 });
+        await T.import(a, b, c);
+        RS.emit('show-tab', 'project');
+      });
+      await t.sleep(200);
+      await t.click('.bin-item[data-id]', { mouse: true, index: 0 });
+      await t.click('.bin-item[data-id]', { mouse: true, index: 2, modifiers: ['shift'] });
+      t.eq(await t.eval(`RS.state.selectedMedia.size`), 3, 'shift-click did not select three items');
+      await t.rightClick('.bin-item[data-id]');
+      const label = await t.eval(`[...document.querySelectorAll('.ctx-item .ctx-label')].map((e) => e.textContent).find((x) => /Add \\d+ Clips/.test(x)) || ''`);
+      t.eq(label, 'Add 3 Clips to Timeline at Playhead');
+      const i = await t.eval(`[...document.querySelectorAll('.ctx-item')].findIndex((e) => /Add 3 Clips/.test(e.textContent))`);
+      await t.click('.ctx-item', { mouse: true, index: i });
+      const v = await t.page(() => T.clips('video').sort((x, y) => x.start - y.start).map((c) => ({ name: RS.getMedia(c.mediaId).name, tr: c.trackId, s: c.start, e: RS.clipEnd(c) })));
+      t.eq(v.map((x) => x.name), ['A.mp4', 'B.mp4', 'C.mp4'], 'clips missing or out of order');
+      t.ok(v.every((x) => x.tr === v[0].tr), 'clips landed on different tracks');
+      t.ok(v.slice(1).every((x, k) => Math.abs(x.s - v[k].e) < 0.5 / 30), 'clips are not end to end');
+      t.eq(await t.eval(`T.clips('audio').length`), 3, 'linked audio missing');
+    },
+    'Q / W ripple trims shorten a title above instead of splitting it': async (t) => {
+      await setup(t);
+      await t.page(() => {
+        RS.engine.seek(0, false); RS.cmd('addTitle');
+        const ti = T.clips('text')[0];
+        RS.commit('test', () => { ti.duration = 6; });
+        RS.engine.seek(2.5, false); T.select();
+      });
+      await t.key('w'); // ripple trim: playhead → next edit (removes 2.5–3.0 on targeted tracks)
+      const r = await t.page(() => ({ titles: T.clips('text').map((c) => [c.start, Math.round(c.duration * 100) / 100]), b: T.clips('video').sort((x, y) => x.start - y.start)[1].start }));
+      t.eq(r.titles.length, 1, 'the title was split');
+      t.near(r.titles[0][1], 5.5, 0.04, 'title length');
+      t.near(r.b, 2.5, 0.04, 'the next clip did not move up');
+    },
   },
 };
