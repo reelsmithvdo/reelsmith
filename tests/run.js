@@ -6,6 +6,10 @@
 //   npm test -- --mode=phone     only one mode: web | phone | tablet | desktop (desktop app: only when asked)
 //   npm test -- --slow           also run slow tests (auto captions download a ~50 MB model)
 //   npm test -- --show           show the test window instead of running hidden
+//   npm test -- --live           run against the live website (https://reelsmithapp.com), or --live=<url>, e.g. a
+//                                local `npx wrangler dev --port 5322` → --live=http://localhost:5322
+//                                instead of the local src/ folder. /api calls are answered by the runner (no real
+//                                emails or bug reports), Google Analytics / ads requests are blocked.
 //
 // Each mode starts its own Electron process (tests/runner.js) that loads the editor:
 //   web      the website (served over http, no desktop bridge) in a 1440×900 window
@@ -34,6 +38,7 @@ function runMode(mode) {
   return new Promise((resolve) => {
     const env = Object.assign({}, process.env, {
       RS_TEST_MODE: mode, RS_TEST_SPECS: specs.join(','), RS_TEST_SLOW: opt('slow') ? '1' : '', RS_TEST_SHOW: opt('show') ? '1' : '',
+      RS_TEST_LIVE: opt('live') ? (opt('live') === true ? 'https://reelsmithapp.com/' : opt('live')) : '',
       ELECTRON_ENABLE_LOGGING: '', ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
     });
     const p = spawn(electron, [path.join(__dirname, 'runner.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -61,7 +66,7 @@ function print(r) {
 }
 
 (async () => {
-  console.log(`Reelsmith tests — ${specs.length} spec file(s), modes: ${MODES.join(', ')}`);
+  console.log(`Reelsmith tests — ${specs.length} spec file(s), modes: ${MODES.join(', ')}${opt('live') ? ' — LIVE site ' + (opt('live') === true ? 'https://reelsmithapp.com/' : opt('live')) : ''}`);
   for (const m of MODES) await runMode(m);
   const fail = results.filter((r) => !r.ok && !r.skipped), skip = results.filter((r) => r.skipped);
   console.log(`\n${results.length - fail.length - skip.length} passed, ${fail.length} failed, ${skip.length} skipped — ${((Date.now() - t0) / 1000).toFixed(0)} s`);

@@ -1,7 +1,7 @@
 // Electron side of the test suite: opens the editor in one mode and runs the spec files.
 // Started by tests/run.js — do not run directly.
 'use strict';
-const { app, BrowserWindow, session } = require('electron');
+const { app, BrowserWindow, session, net } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -9,6 +9,9 @@ const os = require('os');
 
 const MODE = process.env.RS_TEST_MODE || 'web';
 const SPECS = (process.env.RS_TEST_SPECS || '').split(',').filter(Boolean);
+// --live: run against the deployed website instead of a local copy of src/.
+const LIVE = (process.env.RS_TEST_LIVE || '').replace(/\/?$/, '/');
+const LIVE_URL = LIVE.length > 1 ? LIVE : '';
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'src');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'reelsmith-test-'));
@@ -25,6 +28,7 @@ if (MODE === 'desktop') {
 // ---------------------------------------------------------------- http server for the web modes
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain', '.wasm': 'application/wasm', '.m4a': 'audio/mp4' };
 const apiHits = [];
+const ignored = { n: 0, sample: '' };
 function serve() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
@@ -44,6 +48,32 @@ function serve() {
   });
 }
 
+// Live mode: pages and scripts come from the real site, but nothing a test does may reach real people or
+// real statistics. /api/* (contact form → email, bug reports → GitHub issues) is answered here and recorded
+// like the local server does; test files (/__fixtures/) come from disk; Google Analytics / ads are blocked.
+const BLOCKED = /(^|\.)(googletagmanager|google-analytics|googlesyndication|doubleclick|adservice\.google)\.(com|net)$/;
+function liveIntercept() {
+  const origin = new URL(LIVE_URL).origin;
+  const handler = async (req) => {
+    const u = new URL(req.url);
+    if (BLOCKED.test(u.hostname)) return new Response('', { status: 204 });
+    if (u.origin === origin && u.pathname.startsWith('/api/')) {
+      apiHits.push({ url: u.pathname + u.search, method: req.method, body: req.body ? await req.text() : '' });
+      return new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } });
+    }
+    if (u.origin === origin && u.pathname.startsWith('/__fixtures/')) {
+      const f = path.join(__dirname, 'fixtures', decodeURIComponent(u.pathname.slice(12)));
+      if (!fs.existsSync(f)) return new Response('not found', { status: 404 });
+      return new Response(fs.readFileSync(f), { headers: { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' } });
+    }
+    return net.fetch(req, { bypassCustomProtocolHandlers: true });
+  };
+  // Both schemes: the live site is https, a local dev server (npm test -- --live=http://localhost:5322) is http.
+  session.defaultSession.protocol.handle('https', handler);
+  session.defaultSession.protocol.handle('http', handler);
+  return LIVE_URL;
+}
+
 // ---------------------------------------------------------------- context given to every test
 function makeContext(win, url) {
   const wc = win.webContents;
@@ -52,7 +82,10 @@ function makeContext(win, url) {
   wc.on('console-message', (e, lvl, message) => {
     const level = e.level !== undefined ? e.level : lvl;
     const text = e.message !== undefined ? e.message : message;
-    if (level === 'error' || level === 3) errors.push(String(text).slice(0, 400));
+    if (!(level === 'error' || level === 3)) return;
+    // RS_TEST_IGNORE=<regex>: set aside a known error (e.g. one Cloudflare injects on the live site), reported once at the end.
+    if (process.env.RS_TEST_IGNORE && new RegExp(process.env.RS_TEST_IGNORE).test(String(text))) { ignored.n++; ignored.sample = String(text).slice(0, 300); return; }
+    errors.push(String(text).slice(0, 400));
   });
   wc.on('render-process-gone', (e, d) => errors.push('renderer crashed: ' + JSON.stringify(d)));
   wc.session.on('will-download', (e, item) => {
@@ -68,7 +101,7 @@ function makeContext(win, url) {
   const fail = (msg) => { const e = new Error(msg); e.isAssert = true; throw e; };
   const fmt = (v) => { try { return JSON.stringify(v); } catch { return String(v); } };
   const t = {
-    mode: MODE, url, win, tmp: TMP, errors, downloads, apiHits,
+    mode: MODE, url, win, live: !!LIVE_URL, tmp: TMP, errors, downloads, apiHits,
     isPhone: MODE === 'phone', isTouch: MODE === 'phone' || MODE === 'tablet', isWeb: MODE !== 'desktop', isDesktop: MODE === 'desktop',
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (...a) => out('@@LOG', a.map((x) => (typeof x === 'string' ? x : fmt(x))).join(' ')),
@@ -176,7 +209,7 @@ app.whenReady().then(async () => {
     if (!process.env.RS_TEST_SHOW) win.hide();
     win.setContentSize(w, h);
     url = win.webContents.getURL();
-  } else url = await serve();
+  } else url = LIVE_URL ? liveIntercept() : await serve();
   let t = null;
   if (MODE === 'desktop') {
     t = makeContext(win, url);
@@ -215,6 +248,7 @@ app.whenReady().then(async () => {
     }
     if (spec.after) { try { await spec.after(t); } catch { /* ignore */ } }
   }
+  if (ignored.n) out('@@LOG', `${MODE}: ignored ${ignored.n} console error(s) matching RS_TEST_IGNORE, e.g. ${ignored.sample}`);
   // Close windows first; Chromium may still be flushing files into the temp folder.
   for (const w of BrowserWindow.getAllWindows()) { try { w.destroy(); } catch { /* ignore */ } }
   await new Promise((r) => setTimeout(r, 300));

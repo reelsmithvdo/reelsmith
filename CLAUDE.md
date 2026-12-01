@@ -175,6 +175,8 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
 3. `npm test` — website modes (web, phone, tablet), ~5 min. Must be **0 failed**.
    (`--mode=desktop` tests the desktop app, only when asked.)
    `npm test -- <name>` for one area, `--mode=phone`, `--slow` for real Whisper captions.
+   `npm test -- --live` runs the same suite against https://reelsmithapp.com (or `--live=http://localhost:5322` with
+   `npx wrangler dev --port 5322`); /api calls are answered by the runner, GA/ads requests blocked. Do it after a push.
    When fixing a bug, add a test for it.
 4. Commit, then push to `main` (deploys the live site). Ask the owner before pushing if unsure.
 5. Bump `W.VERSION` in `src/js/web.js` for notable releases (shown in bug reports).

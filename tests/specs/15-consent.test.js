@@ -47,6 +47,8 @@ module.exports = {
       await fresh(t);
       await t.page(() => document.querySelectorAll('.rc-btn')[2].click()); // Accept all
       await t.sleep(300);
+      // On the live site (npm test -- --live) GA must load after consent; the runner blocks its requests.
+      if (/(^|\.)reelsmithapp\.com$/.test(new URL(t.url).hostname)) return t.eq(await t.eval(`[ReelsmithConsent.isLive(), ReelsmithConsent.analyticsLoaded()]`), [true, true]);
       t.eq(await t.eval(`[ReelsmithConsent.isLive(), ReelsmithConsent.analyticsLoaded(), !!document.querySelector('script[src*="googletagmanager"]')]`), [false, false, false]);
     },
     'without Analytics consent the GA script is never added': async (t) => {
