@@ -63,6 +63,7 @@
   }
 
   const CSS = `
+.rs-search-bg[hidden]{display:none}
 .rs-search-bg{position:fixed;inset:0;z-index:1000;background:rgba(6,8,11,.62);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;padding:8vh 16px 16px}
 .rs-search{width:100%;max-width:640px;max-height:80vh;display:flex;flex-direction:column;background:#171a1f;color:#e6e9ee;border:1px solid #2c313a;border-radius:14px;box-shadow:0 24px 80px -20px rgba(0,0,0,.7);overflow:hidden;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .rs-search-top{display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid #2c313a}

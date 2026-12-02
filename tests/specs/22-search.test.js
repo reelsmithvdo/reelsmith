@@ -1,7 +1,8 @@
 // Site search (src/search.js + src/search-index.json from scripts/build-site.js): the header button,
 // ⌘K / Ctrl+K and "/" open a dialog; typing filters tools, tutorials, blog posts, docs and pages.
 const openPage = async (t, p = 'tools/') => { await t.win.loadURL(t.url + p); await t.until(`window.ReelsmithSearch ? 1 : 0`, 8000, 'search.js not loaded'); await t.sleep(200); };
-const dialog = (t) => t.eval(`(() => { const b = document.querySelector('.rs-search-bg'); return !!b && !b.hidden; })()`);
+// Open = actually on screen (bug 2026-12-02: the dialog's display:flex beat [hidden], so closing left it visible).
+const dialog = (t) => t.eval(`(() => { const b = document.querySelector('.rs-search-bg'); return !!b && !b.hidden && getComputedStyle(b).display !== 'none' && b.getClientRects().length > 0; })()`);
 const titles = (t) => t.eval(`[...document.querySelectorAll('.rs-search-list a b')].map((b) => b.textContent)`);
 const results = (t) => t.until(`document.querySelectorAll('.rs-search-list a').length`, 5000, 'no results');
 
@@ -55,6 +56,22 @@ module.exports = {
       await t.eval(`ReelsmithSearch.open(); 0`);
       await t.key('Escape');
       t.eq(await dialog(t), false, 'Escape did not close');
+    },
+    'the × button and a click outside the box close it (mouse / finger)': async (t) => {
+      await openPage(t);
+      await t.click('[data-search]');
+      t.ok(await dialog(t), 'the search button did not open it');
+      await t.click('.rs-search-x');
+      t.eq(await dialog(t), false, 'the × button did not close it');
+      await t.click('[data-search]');
+      t.ok(await dialog(t), 'it did not open again');
+      const box = await t.box('.rs-search');
+      if (box.bottom >= (await t.eval('innerHeight')) - 1) { await t.click('.rs-search-x'); return; } // phones: full-screen, no outside to tap
+      await t.click({ x: box.x, y: Math.min(box.bottom + 40, (await t.eval('innerHeight')) - 10) }); // the dimmed area below the box
+      t.eq(await dialog(t), false, 'a click outside the box did not close it');
+      await t.click('[data-search]');
+      await t.click('.rs-search input');
+      t.ok(await dialog(t), 'a click inside the box closed it');
     },
     'the "/" and ⌘K shortcuts open it on website pages, but not inside the editor': async (t) => {
       if (t.isPhone) return; // no hardware keyboard
