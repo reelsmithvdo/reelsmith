@@ -29,10 +29,30 @@ if (MODE === 'desktop') {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain', '.wasm': 'application/wasm', '.m4a': 'audio/mp4' };
 const apiHits = [];
 const ignored = { n: 0, sample: '' };
+// Blog, tutorials, sitemap, llms.txt and the search index come from the D1 database on the real site
+// (worker/site.js). Here the same code serves the sample posts in tests/fixtures/posts.json.
+let site = null;
+async function siteFor() {
+  if (site) return site;
+  const mod = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'worker', 'site.js')).href);
+  const posts = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'posts.json'), 'utf8')).posts;
+  const src = { version: async () => 'fixture', posts: async () => posts.map(mod.toPost), mediaInfo: async () => [], media: async () => null };
+  return (site = { mod, src });
+}
+async function serveSite(req, res) {
+  const { mod, src } = await siteFor();
+  const notFound = async () => new Response(fs.readFileSync(path.join(SRC, '404.html')), { status: 404, headers: { 'content-type': 'text/html' } });
+  const r = await mod.handleSite(new Request('http://127.0.0.1' + req.url, { method: req.method }), src, { notFound });
+  res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()));
+}
 function serve() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
       let p = decodeURIComponent(req.url.split('?')[0]);
+      if (/^\/(blog|tutorials)(\/|$)|^\/(sitemap\.xml|llms\.txt|search-index\.json)$|^\/assets\/blog\//.test(p)) {
+        serveSite(req, res).catch((e) => { console.error('site', e); res.writeHead(500); res.end(String(e)); });
+        return;
+      }
       if (p.startsWith('/api/')) {
         let b = ''; req.on('data', (d) => (b += d));
         req.on('end', () => { apiHits.push({ url: req.url, method: req.method, body: b }); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); });

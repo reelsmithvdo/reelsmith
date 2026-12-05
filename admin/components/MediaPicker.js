@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import { adminSrc } from '@/lib/assets';
 
-// Shrink and compress before upload — the database has 512 MB, and small images make fast pages (SEO).
-// Like the Algo Matryx admin, but in the browser: longest side ≤ 1600 px, WebP (keeps transparency) at
-// quality 0.82, stepping down until the file is under TARGET. GIFs are kept as they are (animation).
+// Shrink and compress before upload — images live in the D1 database, and small images make fast pages (SEO).
+// Like the Algo Matryx admin, in the browser: longest side ≤ 1600 px, WebP (keeps transparency) at quality 0.82,
+// stepping down until the file is under TARGET; plus responsive WebP versions 400/640/960/1280 px wide (only
+// narrower than the image), which the website lists in srcset. GIFs are kept as they are (animation).
 export const TARGET = 400 * 1024;
 const encode = (cv, type, q) => new Promise((r) => cv.toBlob(r, type, q));
 export async function prepareImage(file) {
@@ -32,13 +33,25 @@ export async function prepareImage(file) {
     if (blob.size <= TARGET || type === 'image/png') break;
   }
   if (type !== 'image/png' && file.size < blob.size && Math.max(bmp.width, bmp.height) <= 1600 && file.type === type) blob = file; // already smaller
-  return { blob, width: cv.width, height: cv.height, type: blob.type || type, before: file.size };
+  // Responsive versions (WebP only — browsers without a WebP encoder just get the main image).
+  const variants = [];
+  if (type === 'image/webp') {
+    for (const w of [400, 640, 960, 1280]) {
+      if (w >= cv.width) break;
+      const v = document.createElement('canvas'); v.width = w; v.height = Math.round((cv.height * w) / cv.width);
+      v.getContext('2d').drawImage(bmp, 0, 0, v.width, v.height);
+      const b = await encode(v, 'image/webp', 0.8);
+      if (b && b.type === 'image/webp') variants.push({ width: w, blob: b });
+    }
+  }
+  return { blob, width: cv.width, height: cv.height, type: blob.type || type, before: file.size, variants };
 }
 export async function uploadImage(file, alt = '') {
   const p = await prepareImage(file);
   const fd = new FormData();
   fd.append('file', new File([p.blob], file.name.replace(/\.\w+$/, '') + ({ 'image/webp': '.webp', 'image/jpeg': '.jpg', 'image/png': '.png' }[p.type] || ''), { type: p.type }));
   fd.append('name', file.name); fd.append('alt', alt); fd.append('width', p.width); fd.append('height', p.height);
+  for (const v of p.variants || []) fd.append('w' + v.width, new File([v.blob], `w${v.width}.webp`, { type: 'image/webp' }));
   const r = await fetch('/admin/api/media', { method: 'POST', body: fd });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || 'Upload failed');

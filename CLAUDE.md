@@ -47,7 +47,7 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   Not yet confirmed with a real message — ask the owner whether a test from the live form arrived.
 - **Search Console:** sitemap resubmitted 2026-11-09 (94 URLs); from now on the admin re-sends it automatically.
 - **2026-11-16 (pushed):** site search like algomatryx.com (`src/search.js`, header button
-  "Search ⌘K", also `/` and Ctrl+K; index `src/search-index.json` built by `npm run site`; on the editor page only in the
+  "Search ⌘K", also `/` and Ctrl+K; index `/search-index.json` (static pages from `npm run site` + posts from D1, served by the Worker); on the editor page only in the
   intro; GA event `search`). AdSense prep (see "Ads / AdSense" below). Admin dashboard Analytics: realtime visitors,
   deltas vs previous 30 days, daily chart, channels, sources, site-search terms. Blog posts 2026-11-14/15 published.
 
@@ -72,9 +72,10 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   the 13 posts live before then were scheduled 22–30 Nov, 10:30/16:30 Dhaka) with `--schedule-backlog` (`--dry-run` first).
   New posts can't be scheduled on Facebook in advance (Facebook builds the link preview when the post is created, and the
   page doesn't exist yet) — they're shared directly ~10:47 on their day.
-- **Post images are static files, not in D1:** featured/inline images of script-made posts are `src/assets/shots/<name>.jpg`
-  (committed; posts store only the path). They don't appear in the admin Media library. They must be pushed before
-  the post's publish date. Admin-uploaded images are different (D1 `media`, written to `src/assets/blog/` on publish).
+- **All post images are in D1 (since 2026-12-05):** featured and inline images of every post are in the media library
+  (`/assets/blog/<name>.webp`, served by the website Worker from D1). Script-made screenshots in `src/assets/shots/` are
+  uploaded by `save.mjs` (optimised, see "Content in D1" below); only screenshots used by code pages (docs, tools,
+  features, intro) stay as files in `src/assets/shots/`.
 - **Screenshots with real footage (2026-11-18):** CC0/public-domain photos listed in `scripts/shots/footage.json`
   (Wikimedia Commons, licence checked by `node scripts/shots/get-footage.js`, downloaded to `scripts/shots/footage/`,
   gitignored) → `SH.photo({ key, … })` turns a photo into a slowly moving MP4 (optional speech audio). Blog scenes are in
@@ -106,8 +107,8 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
 - **Author:** `content/site.json` `author` (Mofizul, CTO and Software Engineer at Algo Matryx, mofizul.com, LinkedIn, GitHub, photo
   `src/assets/brand/author-mofizul.webp`) → byline + author box on articles, `Person` in the schema of articles and docs.
 - `/llms.txt` generated on every build (key facts + all pages). Keep its "Key facts" true when features change.
-- Real dates: `content/lastmod.json` (content hash per page) gives sitemap `lastmod` / docs `dateModified`;
-  commit it after `npm run site`.
+- Real dates: `content/lastmod.json` (content hash per static page) gives sitemap `lastmod` / docs `dateModified`;
+  commit it after `npm run site`. Posts use their own updated date from D1.
 - **IndexNow** (Bing → ChatGPT Search/Copilot, Yandex): key file `src/<key>.txt`; `admin/lib/indexnow.js` sends pages
   changed since the last send, together with the Google sitemap ping after each admin publish (Settings shows status).
   After pushing docs/tool changes by hand: `cd admin && node scripts/indexnow.mjs` (today's changes; `--all`, `--since`).
@@ -157,21 +158,25 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
 - `content/tools/*.md` — tool pages (`/tools/<slug>/`); front matter `tool:` must be an id in `W.TOOLS` (build checks).
 - `scripts/shoot.js` — real editor screenshots for the site: `npx electron scripts/shoot.js <scene>` (scenes in
   `scripts/shots/scenes.js`; `preview` scenes go to a temp folder).
-- `content/` — website text: `pages/`, `tools/`, `tutorials/`, `blog/` (Markdown with front matter). Blog and
-  tutorials actually come from `content/posts.json` (written by the admin from the D1 database); the Markdown files
-  in `content/blog` and `content/tutorials` are only the original import/fallback.
-- `scripts/build-site.js` — builds `/features/`, `/tools/…`, `/docs/…`, `/tutorials/…`, `/blog/…`, `/contact/`,
-  legal pages, `sitemap.xml`, `robots.txt` into `src/`, and fingerprints scripts (`?v=hash`).
+- `content/` — code-owned website text: `pages/`, `tools/` (Markdown with front matter), `site.json`, `lastmod.json`.
+  **Blog posts and tutorials are not in git at all** — they live in D1 (see "Content in D1").
+- `site/render.js` — page templates shared by the static build and the website Worker (layout, articles, lists, schema).
+- `scripts/build-site.js` — builds `/features/`, `/tools/…`, `/docs/…`, `/contact/`, legal pages, `404.html`, `robots.txt`
+  into `src/` (gitignored build output — Cloudflare runs it on every deploy) plus `worker/site-data.json` (static
+  sitemap entries, llms.txt/search parts, image sizes for the Worker), and fingerprints scripts (`?v=hash`).
+- `worker/site.js` — `/blog/…`, `/tutorials/…`, `/sitemap.xml`, `/llms.txt`, `/search-index.json`, `/assets/blog/*`
+  rendered from D1 on request, edge-cached under a content version (any DB change shows at once).
 - `src/contact.js` — contact form script; `worker/index.js` `contact()` sends it with Brevo.
 - Images: editor screenshots in `src/assets/shots/` (made with `scripts/shoot.js`, scenes in `scripts/shots/scenes.js` and
-  `scenes-blog.js`; real-photo footage via `scripts/shots/get-footage.js`); images uploaded in the admin
-  are stored in D1 (`media` + `media_chunks`, compressed to WebP ≤ ~400 KB in the browser, 2 MB server cap) and written to
-  `src/assets/blog/` on publish.
+  `scenes-blog.js`; real-photo footage via `scripts/shots/get-footage.js`) — committed only when a code page uses them.
+  Post images are in D1 (`media` + `media_chunks` + `media_variants`), optimised like Algo Matryx: WebP ≤ 1600 px
+  (≤ ~400 KB) + 400/640/960/1280 px WebP versions for `srcset` — in the browser (admin upload) or with sharp
+  (`admin/scripts/lib/optimize.mjs`, scripts). 2 MB server cap.
 - `tests/` — the test suite (see below).
 
 ## Workflow (do this every time)
 1. Edit. Website only — ignore `main.js` / `preload.js` (desktop app, no longer developed).
-2. If you changed `content/`, `help-content.js` or any script/style: `npm run site`.
+2. If you changed `content/`, `help-content.js` or any script/style: `npm run site` (output is gitignored; tests need it).
 3. `npm test` — website modes (web, phone, tablet), ~5 min. Must be **0 failed**.
    (`--mode=desktop` tests the desktop app, only when asked.)
    `npm test -- <name>` for one area, `--mode=phone`, `--slow` for real Whisper captions.
@@ -189,16 +194,15 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
 - Login account: D1 `users` (id 'owner', JSON doc with email + scrypt passwordHash, version `v`); created on first sign-in
   from ADMIN_EMAIL/ADMIN_PASSWORD_HASH, then changed in Settings (a password change signs out other devices).
 - Collections: `posts` (section blog|tutorial, status draft|published, publishAt → scheduled), `categories`,
-  `media` + `media_chunks` (images split into ≤900 KB pieces; D1 rows max 2 MB), `settings`. Code: `lib/db.js`
+  `media` + `media_chunks` (images split into ≤900 KB pieces; D1 rows max 2 MB) + `media_variants` (responsive WebP), `settings`. Code: `lib/db.js`
   (all/first/run/batch, getDoc/setDoc), `lib/posts.js`, `lib/media.js`. Posts: columns + JSON `doc` for other fields.
-- **Publishing is automatic** (`admin/lib/autopublish.js`): publishing/updating/unpublishing/deleting a live post or
-  renaming a used category rebuilds the site in the background; scheduled posts go live via the hourly cron.
-  Settings ▸ "Rebuild site now" is only a manual fallback.
-  After a publish that commits, the sitemap is re-sent to Google Search Console automatically (≥3 min later, by
-  the next publish or the hourly cron; `settings.site.sitemapPending` / `lastSitemapSubmit`, shown in Settings).
-- The rebuild (Settings fallback button, or automatic) writes `content/posts.json` + images to `src/assets/blog/`, then runs
-  `scripts/build-site.js` → static pages. Going live = commit + push. The Markdown files in content/blog and
-  content/tutorials are only the fallback / original import source (the import script was removed 2026-11-16).
+- **Content in D1 (since 2026-12-05, like algomatryx.com):** GitHub holds only code. The website Worker renders the blog,
+  tutorials, sitemap, llms.txt, search index and post images straight from D1 (`worker/site.js`), so saving a post in
+  the admin changes the site at once and a scheduled post appears at its time — no build, no commit. `content/posts.json`,
+  the old Markdown posts and the "Publish site" GitHub commits are gone.
+- After a change to live posts, `admin/lib/publish.js` (called by the admin and by the website's cron at :17/:47) only
+  does the follow-ups: Google sitemap + IndexNow (≥3 min later, `settings.site.sitemapPending`) and the Facebook share.
+  Settings ▸ "Check & notify now" runs them by hand.
 - SEO panel: Yoast-style checks in `admin/lib/seo-analysis.js` (from the Algo Matryx admin), score in `lib/score.js`.
 - Google data: Search Console works; GA4 needs the Analytics **Data** API enabled + the service account as Viewer.
 - **Online hosting (free, Cloudflare — the equivalent of Algo Matryx on Vercel):** Worker `reelsmith-admin`
@@ -206,26 +210,31 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   from this repo (root dir `admin`, build `npx opennextjs-cloudflare build`, deploy `npx opennextjs-cloudflare deploy`).
   No public URL of its own: the website Worker forwards `/admin*` through the `ADMIN` service binding.
   Secrets on reelsmith-admin: ADMIN_PASSWORD_HASH (salt:scrypt), SESSION_SECRET, GOOGLE_CLIENT_EMAIL,
-  GOOGLE_PRIVATE_KEY, GITHUB_TOKEN (Contents read/write on this repo). Secrets on reelsmith (website):
-  GITHUB_TOKEN (Issues on reelsmith-feedback), BREVO_API_KEY. Claude never pastes tokens/keys — the owner does.
-- Online "Publish site" commits content/posts.json + new images to GitHub; the website build
-  (`build.command` in wrangler.jsonc) regenerates the pages. The website Worker's hourly cron calls publish
-  (header x-rs-scheduler, stripped from visitor requests) so scheduled posts go live on time.
+  GOOGLE_PRIVATE_KEY, FB_PAGE_ID, FB_PAGE_TOKEN, ADMIN_API_TOKEN (content API for scripts). Its old GITHUB_TOKEN
+  (Contents on this repo) is no longer used — the owner can delete it. Secrets on reelsmith (website): GITHUB_TOKEN
+  (Issues on reelsmith-feedback), BREVO_API_KEY. The website Worker also binds the D1 database (`DB`, read for pages).
+- The website Worker's cron (:17, :47) calls the admin's /api/publish (header x-rs-scheduler, stripped from visitor
+  requests) for the follow-ups above.
 - Cloudflare gotchas: tokens must be added as **Secret** (plain-text Variables are wiped on every deploy);
-  `/admin*` and `/api/*` are in `run_worker_first` (wrangler.jsonc) — without it browser visits get the 404 page.
-  One GitHub token `reelsmith-admin-publish` (Contents on reelsmith) is on reelsmith-admin; `reelsmith-feedback`
-  (Issues on reelsmith-feedback) is on the website Worker. Test live with `-H 'Sec-Fetch-Mode: navigate'`.
-- **Local work uses a separate database:** the local D1 copy (`npm run dev`, scripts without `--live`). The live hourly
-  publish reads the live D1, so local edits never go live by themselves. Scripts reach either database with
-  `admin/scripts/d1.mjs` (`useD1()`; `--live` = live D1 — this machine is logged in with `npx wrangler login`, so Claude
-  can read/write the live D1 directly; no admin sign-in needed), then use the normal lib code —
-  template: `admin/scripts/content/post-2026-11-15-long-video-into-shorts.mjs` (uploads an image + saves a post).
+  `/admin*`, `/api/*` and the D1-served paths (`/blog*`, `/tutorials*`, sitemap, llms.txt, search index,
+  `/assets/blog/*`) are in `run_worker_first` (wrangler.jsonc) — without it browser visits get the 404 page.
+  The GitHub token `reelsmith-feedback` (Issues on reelsmith-feedback) is on the website Worker. Test live with `-H 'Sec-Fetch-Mode: navigate'`.
+- **Post scripts need no wrangler:** `node --env-file=.env.local scripts/content/<post>.mjs --live` saves through the
+  admin's **content API** (`admin/app/api/content/route.js`, POST /admin/api/content, `Authorization: Bearer
+  ADMIN_API_TOKEN` — secret on reelsmith-admin, same value in the gitignored `admin/.env.local`). It can only save a
+  post (by section + slug) and upload images; `save.mjs` optimises and uploads the post's `/assets/shots/…`
+  screenshots and rewrites them to `/assets/blog/<name>.webp`. Without `--live` the same script writes the local copy.
+  Other maintenance scripts (`scripts/facebook.mjs`, `scripts/migrate-images-to-d1.mjs`) still reach the live D1 through
+  `admin/scripts/d1.mjs` `--live` = wrangler's remote connection (needs `npx wrangler login` on the Reelsmith account).
+- **Local work uses a separate database:** the local D1 copy (`npm run dev`, scripts without `--live`). To preview the
+  website with it: `npx wrangler dev --port 5322 --persist-to admin/.wrangler/state` (from the repo root).
+  The test suite serves sample posts from `tests/fixtures/posts.json` through the same `worker/site.js`.
   MongoDB was fully copied to D1 on 2026-11-16 (script removed afterwards; it is in git history: migrate-mongo-to-d1.mjs).
 - Local Cloudflare test: `cd admin && npm run cf:build && npx wrangler dev` (secrets in `admin/.dev.vars`).
 
 ## Writing content (for Google)
-- Blog posts and tutorials: write them in the admin (or with a script through `admin/scripts/d1.mjs` +
-  `admin/lib/posts.js` `savePost`, which cleans the HTML and scores it). Aim for SEO score ≥ 85: keyphrase in
+- Blog posts and tutorials: write them in the admin (or with a script in `admin/scripts/content/` using `save.mjs`
+  `savePostScript`, which goes through `savePost`: cleans the HTML and scores it). Aim for SEO score ≥ 85: keyphrase in
   title/first paragraph/some H2s/an image alt, meta description 120–156 chars, 2+ internal links, 1 outbound
   source, a featured image with descriptive alt, FAQ section. Tips are `<blockquote>` (the editor supports it).
 - Tool pages: `content/tools/<slug>.md` (front matter `title`, `metaTitle`, `description`, `tool`, `order`,

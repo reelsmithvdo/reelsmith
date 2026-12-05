@@ -14,3 +14,23 @@ scripts/shots/footage/
 
 # Local secrets scratch file (never commit)
 creds.txt
+
+# Build output (npm run site; Cloudflare runs it on every deploy) — not committed
+src/features/
+src/tools/
+src/docs/
+src/about/
+src/privacy/
+src/terms/
+src/contact/
+src/404.html
+src/robots.txt
+src/ads.txt
+worker/site-data.json
+# Old output, now served from D1 by the Worker
+src/blog/
+src/tutorials/
+src/assets/blog/
+src/sitemap.xml
+src/llms.txt
+src/search-index.json

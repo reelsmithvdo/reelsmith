@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { apiUser } from '@/lib/auth';
-import { listMedia, saveMedia } from '@/lib/media';
+import { listMedia, saveMedia, VARIANT_WIDTHS, VARIANT_MAX } from '@/lib/media';
 import { slugify } from '@/lib/seo';
 
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -22,6 +22,12 @@ export async function POST(req) {
   if (file.size > MAX) return NextResponse.json({ error: file.type === 'image/gif' ? 'GIF is larger than 2 MB — use a shorter or smaller GIF, or a still image' : 'Image is still larger than 2 MB after compression' }, { status: 400 });
   const base = slugify(String(form.get('name') || file.name).replace(/\.[^.]+$/, '')) || 'image';
   const filename = `${base}-${Date.now().toString(36)}.${ext}`;
-  const saved = await saveMedia({ filename, contentType: file.type, data: new Uint8Array(await file.arrayBuffer()), alt: String(form.get('alt') || ''), width: +form.get('width') || 0, height: +form.get('height') || 0 });
+  // Responsive WebP versions made in the browser (components/MediaPicker.js), like the Algo Matryx admin.
+  const variants = [];
+  for (const w of VARIANT_WIDTHS) {
+    const v = form.get('w' + w);
+    if (v && typeof v !== 'string' && v.type === 'image/webp' && v.size <= VARIANT_MAX) variants.push({ width: w, data: new Uint8Array(await v.arrayBuffer()) });
+  }
+  const saved = await saveMedia({ filename, contentType: file.type, data: new Uint8Array(await file.arrayBuffer()), alt: String(form.get('alt') || ''), width: +form.get('width') || 0, height: +form.get('height') || 0, variants });
   return NextResponse.json(saved);
 }

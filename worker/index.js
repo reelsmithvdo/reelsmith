@@ -1,13 +1,15 @@
 // Reelsmith website (Cloudflare Worker).
-// Static files in ./src are served directly by Cloudflare (free, not counted against the Worker).
-// This script only runs for paths that are not files, e.g. POST /api/feedback, which turns a bug report
-// or feature request into a GitHub issue.
+// Static files in ./src (the editor, docs, tools…) are served directly by Cloudflare (free, not counted against
+// the Worker). This script runs for: the blog and tutorials (rendered from the D1 database — worker/site.js),
+// /api/feedback (a bug report or feature request becomes a GitHub issue), /api/contact, and /admin.
 //
 // Setup (once, in the Cloudflare dashboard → reelsmith → Settings → Variables and Secrets):
 //   GITHUB_TOKEN  (Secret)  fine-grained token with "Issues: Read and write" on the feedback repo
 //   FEEDBACK_REPO (Text)    set in wrangler.jsonc, e.g. reelsmithvdo/reelsmith-feedback (keep it PRIVATE)
 //   BREVO_API_KEY (Secret)  Brevo API key (starts with xkeysib-) for the contact form, POST /api/contact
 //   CONTACT_TO / CONTACT_FROM (Text, wrangler.jsonc)  where messages go / the Brevo-verified sender
+
+import { handleSite, d1Source, SITE_PATHS } from './site.js';
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -121,15 +123,20 @@ function toAdmin(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/feedback') return feedback(request, env);
     if (url.pathname === '/api/contact') return contact(request, env);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return toAdmin(request, env);
+    if (SITE_PATHS.test(url.pathname) && env.DB) {
+      const notFound = async () => { const r = await env.ASSETS.fetch(new Request(url.origin + '/404.html')); return new Response(r.body, { status: 404, headers: r.headers }); };
+      try { return await handleSite(request, d1Source(env.DB), { cache: caches.default, ctx, notFound }); }
+      catch (e) { console.log('site error', e && e.stack); return new Response('The page could not be loaded right now — please try again in a moment.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '30' } }); }
+    }
     return env.ASSETS.fetch(request);
   },
-  // Twice an hour (:17, :47): publish posts whose scheduled time has come (no commit when nothing changed), then
-  // share newly live posts on Facebook once their page is up (admin/lib/facebook.js).
+  // Twice an hour (:17, :47): the admin's follow-ups for posts that went live (scheduled time reached): Google
+  // sitemap + IndexNow pings and the Facebook share (admin/lib/publish.js). The pages themselves need nothing.
   async scheduled(event, env, ctx) {
     if (!env.ADMIN) return;
     ctx.waitUntil(env.ADMIN.fetch('https://reelsmithapp.com/admin/api/publish', { method: 'POST', headers: { [SCHEDULER]: '1' } })

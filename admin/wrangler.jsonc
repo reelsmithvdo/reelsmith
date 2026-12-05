@@ -18,10 +18,10 @@
     "ADMIN_EMAIL": "reelsmith.vdo@gmail.com",
     "GSC_SITE": "sc-domain:reelsmithapp.com",
     "GA_PROPERTY_ID": "563309476",
-    "SITE_URL": "https://reelsmithapp.com",
-    "GITHUB_REPO": "reelsmithvdo/reelsmith",
-    "GITHUB_BRANCH": "main"
+    "SITE_URL": "https://reelsmithapp.com"
   }
   // Secrets (set once in the Cloudflare dashboard or with `wrangler secret put`):
-  //   ADMIN_PASSWORD_HASH, SESSION_SECRET, GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY, GITHUB_TOKEN
+  //   ADMIN_PASSWORD_HASH, SESSION_SECRET, GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY, FB_PAGE_ID, FB_PAGE_TOKEN,
+  //   ADMIN_API_TOKEN (the content API for post scripts, app/api/content/route.js; same value in .env.local).
+  // Posts and images are not written to GitHub any more: the website Worker reads them from D1 (worker/site.js).
 }

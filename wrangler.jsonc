@@ -10,7 +10,8 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Browser page visits to unknown paths would otherwise get the 404 page without reaching the Worker.
-    "run_worker_first": ["/admin", "/admin/*", "/api/*"]
+    // The blog, tutorials, sitemap, llms.txt, site search index and uploaded images come from D1 (worker/site.js).
+    "run_worker_first": ["/admin", "/admin/*", "/api/*", "/blog", "/blog/*", "/tutorials", "/tutorials/*", "/sitemap.xml", "/llms.txt", "/search-index.json", "/assets/blog/*"]
   },
   "vars": {
     // Bug reports / feature requests become issues here. Make this repository PRIVATE
@@ -26,8 +27,10 @@
   // Hourly scheduled publish (free Cron Trigger).
   // The blog admin Worker (admin/wrangler.jsonc), reached at /admin through this binding.
   "services": [{ "binding": "ADMIN", "service": "reelsmith-admin" }],
+  // The content database (shared with the admin Worker): posts, categories, uploaded images.
+  "d1_databases": [{ "binding": "DB", "database_name": "reelsmith", "database_id": "2fc36bb5-60a3-4998-a493-959bb189e63a" }],
   "triggers": { "crons": ["17,47 * * * *"] },
-  // Rebuild the static pages from content/posts.json (written by the admin's Publish site) on every deploy.
+  // Build the static pages (docs, tools…) and worker/site-data.json on every deploy. Posts are not built: see worker/site.js.
   "build": { "command": "node scripts/build-site.js" },
   "observability": { "enabled": true }
 }
