@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-16 10:00 (Asia/Dhaka): "How to Make a Video Intro". Image: src/assets/shots/intro.jpg
+// Blog post, scheduled 2026-12-16 10:00 (Asia/Dhaka): "How to Make a Video Intro". Image: /assets/blog/intro.webp (in D1)
 // (scenes-blog.js "intro"). Features: Title Templates (Big Bold Intro, Elegant Title, Neon Sign, Countdown…), Text Styles, sfx Riser/Whoosh.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/intro.jpg';
+const IMG = '/assets/blog/intro.webp';
 const html = `<p>The first five seconds decide whether people keep watching. A good intro tells them what the video is and who made it — quickly, and in a style that fits. This guide shows how to make a video intro from a title template, your best shot and a sound, and how to save it so every video starts the same way. It's free in Reelsmith, an editor that runs in your browser, with no watermark and nothing uploaded.</p>
 ${fig(IMG, 'Make a video intro: an Elegant Title "THE ALPS" over a mountain sunrise, with the Title Templates list in the Effects panel', 'Elegant Title over the opening mountain shot, with a short music sting on A1. The Effects panel shows the title templates.')}
 <h2>What makes a good video intro?</h2>

@@ -1,8 +1,8 @@
 // Blog post, scheduled 2026-11-20 10:00 (Asia/Dhaka): "How to Add Music to a Video Without Drowning Out Your Voice".
-// Image: src/assets/shots/music.jpg (scripts/shots/scenes.js "music"). Features: creative.js Auto Duck, audiotools.js loudness.
+// Image: /assets/blog/music.webp (in D1) (scripts/shots/scenes.js "music"). Features: creative.js Auto Duck, audiotools.js loudness.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/music.jpg';
+const IMG = '/assets/blog/music.webp';
 const html = `<p>Music makes a video feel finished — but only if people can still hear what you say. This guide shows how to add music to a video so it sits under your voice instead of fighting it: put it on its own track, fade it in and out, let the editor lower it automatically while you speak, and balance the final mix. Everything happens for free in Reelsmith, an editor that runs in your browser, so your files are never uploaded.</p>
 <p>Also, the same steps work for a vlog, a tutorial, a product video or a podcast clip.</p>
 ${fig(IMG, 'Add music to a video: voice on audio track A1 and background music on A2 with Auto Duck keyframes lowering it under speech', 'Voice on A1, music on A2. Auto Duck added the volume keyframes that dip the music wherever someone speaks.')}

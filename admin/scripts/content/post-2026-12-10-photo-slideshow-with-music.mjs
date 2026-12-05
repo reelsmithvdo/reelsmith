@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-10 10:00 (Asia/Dhaka): "How to Make a Photo Slideshow with Music". Image: src/assets/shots/slideshow.jpg
+// Blog post, scheduled 2026-12-10 10:00 (Asia/Dhaka): "How to Make a Photo Slideshow with Music". Image: /assets/blog/slideshow.webp (in D1)
 // (scenes-blog.js "slideshow"). Features: images 5 s by default, Speed/Duration (⌘R), Scale to fill frame, Slow Zoom In (Ken Burns), ⌘D.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/slideshow.jpg';
+const IMG = '/assets/blog/slideshow.webp';
 const html = `<p>A slideshow is the easiest way to share a trip, a birthday or a year in photos — and with gentle movement and the right song it feels like a little film. This guide shows how to make a photo slideshow with music: import the photos, set how long each one stays, add slow zooms and soft transitions, then fit everything to the song. It's free in Reelsmith, an editor in your browser, and your photos are never uploaded.</p>
 ${fig(IMG, 'Make a photo slideshow with music: seven photos on V1 with Cross Dissolves and slow zooms, a song on A1 and the photos in grid view', 'Seven trip photos on V1 with Cross Dissolves and Slow Zoom In, the song on A1, and the Project panel in Grid view.')}
 <h2>Step 1: Choose and order your photos</h2>

@@ -9,7 +9,7 @@ const { savePost, findPost, getPost } = await import('../../lib/posts.js');
 const { findMedia, saveMedia } = await import('../../lib/media.js');
 const { seoReport } = await import('../../lib/score.js');
 
-const IMG = { file: new URL('../../../src/assets/shots/repurpose.jpg', import.meta.url), name: 'turn-long-video-into-shorts.jpg', w: 1500, h: 888,
+const IMG = { file: null /* already in D1 (media library); the source file was removed 2026-12-05 */, name: 'turn-long-video-into-shorts.jpg', w: 1500, h: 888,
   alt: 'Turn a long video into Shorts: markers on the best moments, a vertical Short sequence tab and an In/Out range in the Source monitor' };
 
 // Media library: reuse the image if it was uploaded before (same filename), otherwise upload it.

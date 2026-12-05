@@ -1,8 +1,8 @@
 // Blog post, scheduled 2026-12-26 10:00 (Asia/Dhaka): "How to Combine Videos into One Reel". Topic from Search Console
-// ("combine reels", merge videos). Image: src/assets/shots/mergereels.jpg (scenes-blog2.js "mergereels").
+// ("combine reels", merge videos). Image: /assets/blog/mergereels.webp (in D1) (scenes-blog2.js "mergereels").
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/mergereels.jpg';
+const IMG = '/assets/blog/mergereels.webp';
 const html = `<p>A good Reel is rarely one long shot. It's four or five short clips — the arrival, the view, the food, the sunset — joined into one smooth video with music. This guide shows how to combine videos into one Reel: set up a vertical frame, put the clips in order, fill the screen, smooth the cuts, add music and export a file that's ready for Instagram, TikTok or YouTube Shorts. You can do it for free in Reelsmith, an editor that runs in your browser, so your clips are never uploaded.</p>
 ${fig(IMG, 'Combine videos into one Reel: four vertical clips in a row on a 1080×1920 timeline, with cross dissolves and music', 'Four phone clips joined in a 9:16 sequence. Each clip fills the frame, and short Cross Dissolves soften the cuts.')}
 <h2>Step 1: Start a vertical 9:16 project</h2>

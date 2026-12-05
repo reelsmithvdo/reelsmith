@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-14 10:00 (Asia/Dhaka): "How to Make a Freeze Frame Effect". Image: src/assets/shots/freeze.jpg
+// Blog post, scheduled 2026-12-14 10:00 (Asia/Dhaka): "How to Make a Freeze Frame Effect". Image: /assets/blog/freeze.webp (in D1)
 // (scenes-blog.js "freeze"). Features: Add Frame Hold / Insert Frame Hold Segment (docs time-tools), Lower Third title, Zoom Punch, sfx.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/freeze.jpg';
+const IMG = '/assets/blog/freeze.webp';
 const html = `<p>The video stops mid-jump, a name pops up — "Yep, that's me." The freeze frame is one of the oldest tricks in film and still one of the most fun. This guide shows how to make a freeze frame effect in a video, add a name or a joke over it, and continue playing. It's quick and free in Reelsmith, an editor that runs in your browser, with nothing uploaded.</p>
 ${fig(IMG, 'Make a freeze frame effect: Frame Hold on a surfing clip with a Lower Third name title over the frozen picture', 'Frame Hold on the surfing clip at 4 seconds, with a Lower Third title over the still. The held part shows "Hold" on the timeline.')}
 <h2>Two kinds of freeze frame</h2>

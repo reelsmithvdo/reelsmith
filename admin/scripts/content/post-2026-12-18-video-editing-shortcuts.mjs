@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-18 10:00 (Asia/Dhaka): "Video Editing Keyboard Shortcuts". Image: src/assets/shots/shortcuts.jpg
+// Blog post, scheduled 2026-12-18 10:00 (Asia/Dhaka): "Video Editing Keyboard Shortcuts". Image: /assets/blog/shortcuts.webp (in D1)
 // (scenes-blog.js "shortcuts"). Every shortcut here is from help-content.js "shortcuts" (Help ▸ Keyboard Shortcuts, ⌘/).
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/shortcuts.jpg';
+const IMG = '/assets/blog/shortcuts.webp';
 const html = `<p>Professional editors barely touch the mouse. A dozen video editing shortcuts are enough to cut twice as fast: play and scrub with three keys, cut with one, close gaps with another. This guide lists the shortcuts that matter most, grouped by what you're doing, and a simple routine to learn them. They work in Reelsmith, a free editor that runs in your browser, and most also follow the conventions of the big desktop editors.</p>
 ${fig(IMG, 'Video editing shortcuts: the Keyboard Shortcuts list in Reelsmith Help over a concert edit with many cuts', 'Help ▸ Keyboard Shortcuts (⌘/) over a concert edit. The full list is always one key away.')}
 <p>On Windows and Linux, use <strong>Ctrl</strong> where this guide shows <strong>⌘</strong>, and <strong>Alt</strong> for <strong>⌥</strong>.</p>

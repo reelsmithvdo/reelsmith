@@ -1,8 +1,8 @@
 // Blog post, scheduled 2026-12-28 10:00 (Asia/Dhaka): "How to Add a Blurred Background to a Video". Topic from Search
-// Console ("blur background vertical video"). Image: src/assets/shots/blurbg.jpg (scenes-blog2.js "blurbg").
+// Console ("blur background vertical video"). Image: /assets/blog/blurbg.webp (in D1) (scenes-blog2.js "blurbg").
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/blurbg.jpg';
+const IMG = '/assets/blog/blurbg.webp';
 const html = `<p>You filmed upright on your phone, but you want to post on YouTube. Or you have a landscape clip, but you want it as a Reel. Either way the shape doesn't fit, and you get black bars. The popular fix is a blurred background: the video stays whole in the middle, and the empty space is filled with a soft, blurred copy of itself. This guide shows how to add a blurred background to a video in both directions — vertical into horizontal, and horizontal into vertical — for free in Reelsmith, an editor that runs in your browser. Your video is never uploaded.</p>
 ${fig(IMG, 'Blurred background for a vertical video: a 9:16 phone clip in a 16:9 frame with Background Blur Fill on the sides', 'A vertical phone clip in a 16:9 sequence. Background Blur Fill fills the sides with a blurred copy; its strength is in Effect Controls.')}
 <h2>Why use a blurred background instead of black bars?</h2>

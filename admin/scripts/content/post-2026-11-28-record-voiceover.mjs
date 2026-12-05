@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-11-28 10:00 (Asia/Dhaka): "How to Record a Voiceover for a Video". Image: src/assets/shots/voiceover.jpg
+// Blog post, scheduled 2026-11-28 10:00 (Asia/Dhaka): "How to Record a Voiceover for a Video". Image: /assets/blog/voiceover.webp (in D1)
 // (scenes-blog.js "voiceover"). Features: track mic button / Audio Track Mixer (audiotools.js), Normalize Loudness, audio effects, Auto Duck.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/voiceover.jpg';
+const IMG = '/assets/blog/voiceover.webp';
 const html = `<p>A good narration turns a pile of clips into a story. This guide shows how to record a voiceover for a video right on the timeline — while the picture plays, so your words land on the right shots — and how to make it sound clean and clear afterwards. You only need a microphone (even the one in your headphones) and Reelsmith, a free editor that runs in your browser. The recording stays on your computer.</p>
 ${fig(IMG, 'Record a voiceover for a video: the narration on audio track A2 under travel clips, with the Audio Track Mixer open', 'The narration recorded on A2 while the travel clips played; quiet music on A1. The mic buttons are on each track and in the Audio Track Mixer.')}
 <h2>Before you record a voiceover</h2>

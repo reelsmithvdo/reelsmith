@@ -1,8 +1,8 @@
 // Blog post, scheduled 2026-12-30 10:00 (Asia/Dhaka): "How to Reverse a Video". Topic from Search Console
-// ("reverse video online"). Image: src/assets/shots/reverse.jpg (scenes-blog2.js "reverse").
+// ("reverse video online"). Image: /assets/blog/reverse.webp (in D1) (scenes-blog2.js "reverse").
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/reverse.jpg';
+const IMG = '/assets/blog/reverse.webp';
 const html = `<p>Water flowing uphill, a jump that lands back where it started, a cup that fills itself — playing a clip backwards is one of the oldest tricks in film, and it still stops people from scrolling. This guide shows how to reverse a video in one click, and how to build the three popular effects on top of it: the rewind, the boomerang and the slow-motion reverse. You can do it for free in Reelsmith, an editor that runs in your browser, so your video is never uploaded.</p>
 ${fig(IMG, 'Reverse a video: the second copy of a clip reversed on the timeline, with Reverse switched on in Effect Controls ▸ Time', 'A rewind edit: the jump plays forwards, then a reversed copy (marked ◀◀) with a whoosh on the cut.')}
 <h2>Step 1: Import the clip</h2>

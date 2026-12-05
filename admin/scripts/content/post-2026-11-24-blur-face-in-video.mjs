@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-11-24 10:00 (Asia/Dhaka): "How to Blur a Face in a Video". Image: src/assets/shots/blurface.jpg
+// Blog post, scheduled 2026-11-24 10:00 (Asia/Dhaka): "How to Blur a Face in a Video". Image: /assets/blog/blurface.webp (in D1)
 // (scenes-blog.js "blurface"). Method: duplicate on V2 + Mosaic/Gaussian Blur + ellipse mask + Track ▶ (docs masks, tracking, video-effects).
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/blurface.jpg';
+const IMG = '/assets/blog/blurface.webp';
 const html = `<p>Filmed someone who didn't agree to be in your video? Or a licence plate, a house number or a screen with private details? This guide shows how to blur a face in a video so it stays hidden even while the person moves: a blurred copy of the clip, a mask around the face, and tracking that makes the mask follow. It all works for free in Reelsmith, an editor that runs in your browser — handy for exactly this job, because the footage never leaves your computer.</p>
 ${fig(IMG, 'Blur a face in a video: a copy of the clip on V2 with Mosaic and an ellipse mask around the face in the Program monitor', 'A copy of the clip on V2 with Mosaic, limited to the face by an ellipse mask. Track ▶ makes the mask follow the face.')}
 <h2>How blurring a face works</h2>

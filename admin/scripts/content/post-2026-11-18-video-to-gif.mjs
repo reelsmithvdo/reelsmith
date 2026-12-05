@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-11-18 10:00 (Asia/Dhaka): "How to Turn a Video into a GIF". Image: src/assets/shots/gif.jpg
+// Blog post, scheduled 2026-11-18 10:00 (Asia/Dhaka): "How to Turn a Video into a GIF". Image: /assets/blog/gif.webp (in D1)
 // (scripts/shots/scenes.js "gif"). Options follow quicktools.js gifDialog().
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/gif.jpg';
+const IMG = '/assets/blog/gif.webp';
 const html = `<p>A GIF is the easiest way to share a reaction, a quick how-to or a product demo: it plays on its own, loops forever and works almost everywhere. This guide shows how to turn a video into a GIF in a few clicks — pick the moment, choose the size and frame rate, and export. You can do it for free in Reelsmith, an editor that runs in your browser, so your video is never uploaded.</p>
 <p>In addition, you'll learn how to keep the file small and sharp, because GIFs grow large quickly if you aren't careful.</p>
 ${fig(IMG, 'Turn a video into a GIF: the Export as GIF dialog with an In/Out range, 480 px wide and 15 fps', 'File ▸ Export as GIF… with a four-second In/Out range: 480×270, 60 frames.')}

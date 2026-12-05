@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-11-26 10:00 (Asia/Dhaka): "How to Make a Speed Ramp". Image: src/assets/shots/speedramp.jpg
+// Blog post, scheduled 2026-11-26 10:00 (Asia/Dhaka): "How to Make a Speed Ramp". Image: /assets/blog/speedramp.webp (in D1)
 // (scenes-blog.js "speedramp"). Features: Effect Controls ▸ Time (Speed presets, Time Remap Speed keyframes, TR badge), ⌘R, R tool.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/speedramp.jpg';
+const IMG = '/assets/blog/speedramp.webp';
 const html = `<p>A speed ramp is the move you see in every skate, sports and travel edit: the clip plays at normal speed, slows down right at the best moment, then snaps back. This guide shows how to make a speed ramp step by step with keyframes, and how to make simple slow motion and fast motion too. Everything works for free in Reelsmith, an editor that runs in your browser, with nothing uploaded.</p>
 ${fig(IMG, 'Make a speed ramp: Time Remap Speed keyframes going from 100% to 25% and back on a skateboarding clip', 'Time Remap Speed keyframes on the kickflip: 100% → 25% for the trick → back to 100%. The clip shows TR on the timeline.')}
 <h2>Speed ramp, slow motion or fast motion?</h2>

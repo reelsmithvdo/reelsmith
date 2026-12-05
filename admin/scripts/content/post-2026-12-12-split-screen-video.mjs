@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-12 10:00 (Asia/Dhaka): "How to Make a Split-Screen Video". Image: src/assets/shots/splitscreen.jpg
+// Blog post, scheduled 2026-12-12 10:00 (Asia/Dhaka): "How to Make a Split-Screen Video". Image: /assets/blog/splitscreen.webp (in D1)
 // (scenes-blog.js "splitscreen"). Features: V1/V2, Crop (L/T/R/B %), Position X, Drop Shadow, shapes/colour matte, Creative ▸ Split Screen ×3.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/splitscreen.jpg';
+const IMG = '/assets/blog/splitscreen.webp';
 const html = `<p>Two cooks, two cities, before and after, a duet, a phone call — a split screen shows two things happening at once. This guide shows how to make a split-screen video with two clips side by side, how to do top and bottom for vertical video, and how to add a clean divider line. Everything works for free in Reelsmith, an editor that runs in your browser, with nothing uploaded.</p>
 ${fig(IMG, 'Make a split-screen video: two clips side by side, each cropped 25% left and right and moved to one half of the frame', 'Wok on V1, bakery on V2: each clip cropped 25% on both sides with Crop, then moved half a frame left or right with Position X.')}
 <h2>How a split-screen video works</h2>

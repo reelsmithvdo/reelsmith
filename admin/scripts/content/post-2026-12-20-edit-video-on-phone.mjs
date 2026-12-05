@@ -1,9 +1,9 @@
-// Blog post, scheduled 2026-12-20 10:00 (Asia/Dhaka): "How to Edit a Video on Your Phone in the Browser". Image: src/assets/shots/phone.jpg
+// Blog post, scheduled 2026-12-20 10:00 (Asia/Dhaka): "How to Edit a Video on Your Phone in the Browser". Image: /assets/blog/phone.webp (in D1)
 // (three real phone-layout screenshots, scenes phone-a/b/c + scripts/shots/combine-phone.js). Layout per touch.js: tab bar
 // Media / Effects / Edit / Captions / Library / Audio, long-press = right-click, Program + Timeline fill the screen.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/phone.jpg';
+const IMG = '/assets/blog/phone.webp';
 const html = `<p>You filmed it on your phone, so why move it to a computer to edit? This guide shows how to edit a video on your phone in the browser — no app to install, no account, no watermark. You'll trim, add text and music, use effects and export a vertical video ready for Shorts, Reels or TikTok. Reelsmith works in Safari on iPhone and Chrome on Android, and your clips never leave the phone.</p>
 ${fig(IMG, 'Edit a video on your phone: the Reelsmith phone layout with the timeline, the Effects sheet and Effect Controls', 'Three real phone screens: the timeline of a vertical bakery Short, the Effects sheet and the Edit sheet (Effect Controls).')}
 <h2>Why edit in the browser instead of an app?</h2>

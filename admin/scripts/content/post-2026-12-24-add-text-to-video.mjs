@@ -1,8 +1,8 @@
 // Blog post, scheduled 2026-12-24 10:00 (Asia/Dhaka): "How to Add Text to a Video Without a Watermark". Topic from
-// Search Console ("add text to video online free without watermark"). Image: src/assets/shots/addtext.jpg (scenes-blog2.js).
+// Search Console ("add text to video online free without watermark"). Image: /assets/blog/addtext.webp (in D1) (scenes-blog2.js).
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/addtext.jpg';
+const IMG = '/assets/blog/addtext.webp';
 const html = `<p>A few words on screen make a video easier to follow: a headline in the first second, a place name, a price, a "link in bio". Many free apps let you add text to a video and then stamp their own logo on the result. This guide shows how to add text to a video without a watermark — type it, style it, time it and animate it — for free in Reelsmith, an editor that runs in your browser. Your video is never uploaded, and you don't need an account.</p>
 ${fig(IMG, 'Add text to a video without a watermark: a two-tone title over a brunch clip, with font, size and colour in Effect Controls', 'A Two-Tone title over a café clip. Font, size, fill, stroke, shadow and background are in Effect Controls ▸ Text.')}
 <h2>Step 1: Import your video</h2>

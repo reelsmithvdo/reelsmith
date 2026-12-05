@@ -1,8 +1,8 @@
 // Blog post, scheduled 2026-12-22 10:00 (Asia/Dhaka): "How to Remove Audio from a Video". Topic from Search Console
-// (many "remove audio from video online" queries). Image: src/assets/shots/muteaudio.jpg (scenes-blog2.js "muteaudio").
+// (many "remove audio from video online" queries). Image: /assets/blog/muteaudio.webp (in D1) (scenes-blog2.js "muteaudio").
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/muteaudio.jpg';
+const IMG = '/assets/blog/muteaudio.webp';
 const html = `<p>Wind noise, a loud street, a song you can't use, or a conversation you don't want people to hear — there are plenty of reasons to remove audio from a video. This guide shows how to remove audio from a video completely, how to silence just one part of it, and how to replace the sound with music or your own voice. It all works for free in Reelsmith, an editor that runs in your browser, so your video is never uploaded and the export has no watermark.</p>
 <p>Also, the same steps work on a computer, a tablet and a phone.</p>
 ${fig(IMG, 'Remove audio from a video: the clip unlinked, the middle of its sound deleted on A1 and music on A2', 'The video stays on V1. Its sound on A1 was unlinked and cut, and the middle part deleted; music plays on A2.')}

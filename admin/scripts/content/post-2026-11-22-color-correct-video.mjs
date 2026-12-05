@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-11-22 10:00 (Asia/Dhaka): "How to Color Correct a Video". Image: src/assets/shots/color.jpg
+// Blog post, scheduled 2026-11-22 10:00 (Asia/Dhaka): "How to Color Correct a Video". Image: /assets/blog/color.webp (in D1)
 // (scripts/shots/scenes-blog.js "color"). Controls follow inspector.js lumetriSection() and the Lumetri Scopes panel.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/color.jpg';
+const IMG = '/assets/blog/color.webp';
 const html = `<p>Phone and camera footage often comes out a little flat, too blue or too dark. This guide shows how to color correct a video in a few minutes: fix the white balance, set the exposure and contrast, bring back colour, and keep every clip in a scene looking the same. You'll use Lumetri Color in Reelsmith, a free editor that runs in your browser, so your footage is never uploaded.</p>
 <p>Color correction is not the same as a "look". First you make the picture natural and consistent; only then, if you like, you add a style on top.</p>
 ${fig(IMG, 'Color correct a video: Lumetri Color Basic Correction with temperature, contrast, highlights and saturation on a road-trip clip', 'Lumetri Color ▸ Basic Correction on a flat, misty road-trip shot: a little warmer, highlights down, more contrast and colour.')}

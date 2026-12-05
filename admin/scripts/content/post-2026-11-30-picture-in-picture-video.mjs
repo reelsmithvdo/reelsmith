@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-11-30 10:00 (Asia/Dhaka): "How to Make a Picture-in-Picture Video". Image: src/assets/shots/pip.jpg
+// Blog post, scheduled 2026-11-30 10:00 (Asia/Dhaka): "How to Make a Picture-in-Picture Video". Image: /assets/blog/pip.webp (in D1)
 // (scenes-blog.js "pip"). Features: Effects ▸ Blur & Motion ▸ Picture in Picture (scale 35%, corner), Drop Shadow, Crop, Ellipse mask.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/pip.jpg';
+const IMG = '/assets/blog/pip.webp';
 const html = `<p>Reaction videos, tutorials, game commentary and product reviews all use the same trick: a small video of you in the corner of the main video. This guide shows how to make a picture-in-picture video in a few clicks, then how to give the small window a shadow, a round shape or an entrance animation. It's free in Reelsmith, an editor that runs in your browser — no upload, no watermark.</p>
 ${fig(IMG, 'Make a picture-in-picture video: a face-cam clip on V2 scaled to 35% in the corner of a street-food video', 'The face-cam on V2 after Picture in Picture: 35% in the bottom-right corner, with a Drop Shadow. Position and Scale are in Effect Controls ▸ Motion.')}
 <h2>How a picture-in-picture video works</h2>

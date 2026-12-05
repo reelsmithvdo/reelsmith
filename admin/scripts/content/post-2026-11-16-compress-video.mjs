@@ -1,8 +1,8 @@
-// Blog post, 2026-11-16: "How to Compress a Video Without Losing Quality". Image: src/assets/shots/compress.jpg
+// Blog post, 2026-11-16: "How to Compress a Video Without Losing Quality". Image: /assets/blog/compress.webp (in D1)
 // (scripts/shots/scenes.js "compress"). Sizes per minute follow the Export dialog's own estimate (exporter.js bitrate()).
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/compress.jpg';
+const IMG = '/assets/blog/compress.webp';
 const html = `<p>Need a smaller file for email, a chat app or a slow upload? This guide shows how to compress a video without losing quality you can actually see — by choosing the right frame size and quality, and checking the file size before you export. It all happens in Reelsmith, a free editor that runs in your browser, so your video is never uploaded anywhere.</p>
 <p>No compression is truly lossless. However, a phone or laptop screen can't show most of the detail a camera records, so a well-chosen smaller file looks the same to viewers at a fraction of the size.</p>
 ${fig(IMG, 'Export settings to compress a video without losing quality: Custom preset, 1280×720 HD, Medium quality and the estimated file size', 'Custom export at 1280×720 and Medium quality: two minutes come to about 34 MB.')}

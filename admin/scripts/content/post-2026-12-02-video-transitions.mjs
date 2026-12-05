@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-02 10:00 (Asia/Dhaka): "How to Add Transitions Between Video Clips". Image: src/assets/shots/transitions.jpg
+// Blog post, scheduled 2026-12-02 10:00 (Asia/Dhaka): "How to Add Transitions Between Video Clips". Image: /assets/blog/transitions.webp (in D1)
 // (scenes-blog.js "transitions"). Features: docs transitions + creative-transitions, ⌘D, Effect Controls ▸ Transitions.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/transitions.jpg';
+const IMG = '/assets/blog/transitions.webp';
 const html = `<p>A good transition is one nobody notices; a bad one makes a video look like a slideshow from 2005. This guide shows how to add transitions between video clips, which ones to use when, and how to change their length. You'll also learn when a plain cut is the better choice. Everything works for free in Reelsmith, a video editor in your browser that never uploads your clips.</p>
 ${fig(IMG, 'Add transitions between video clips: Cross Dissolve and Whip Pan on the cuts of a beach video, with the Video Transitions list', 'Cross Dissolve and Whip Pan on the cuts of a beach edit. The playhead is in the middle of the first dissolve, so both shots blend.')}
 <h2>Step 1: Put your clips next to each other</h2>

@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-08 10:00 (Asia/Dhaka): "How to Add a Logo or Watermark to a Video". Image: src/assets/shots/logo.jpg
+// Blog post, scheduled 2026-12-08 10:00 (Asia/Dhaka): "How to Add a Logo or Watermark to a Video". Image: /assets/blog/logo.webp (in D1)
 // (scenes-blog.js "logo"). Features: PNG on V2, Motion (Scale/Position), Opacity, image Remove Background…, animations.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/logo.jpg';
+const IMG = '/assets/blog/logo.webp';
 const html = `<p>A small logo in the corner tells viewers whose video they are watching — and makes it harder for others to pass your work off as their own. This guide shows how to add a logo to a video as a watermark: place it, size it, make it see-through and keep it on screen for the whole video. It takes about two minutes in Reelsmith, a free editor that runs in your browser, and it never adds a watermark of its own.</p>
 ${fig(IMG, 'Add a logo to a video: a round PNG logo on V2 in the top-right corner of a cooking video, Scale 16% and Opacity 85%', "A round PNG logo on V2 over a cooking video: Scale 16%, moved to the top-right corner and Opacity 85%.")}
 <h2>Prepare your logo file</h2>

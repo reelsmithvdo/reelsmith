@@ -1,10 +1,10 @@
-// Blog post, scheduled 2026-12-04 10:00 (Asia/Dhaka): "How to Remove Background Noise from Audio". Image: src/assets/shots/noise.jpg
+// Blog post, scheduled 2026-12-04 10:00 (Asia/Dhaka): "How to Remove Background Noise from Audio". Image: /assets/blog/noise.webp (in D1)
 // (scenes-blog.js "noise"). Features: Reduce Background Noise (Noise Reduction effect, added 2026-12-05), Effects ▸ Audio
 // Effects (High-Pass, DeHum, Noise Gate, Parametric EQ, Compressor), File ▸ Export Audio — docs audio-effects.
 // Updated 2026-12-05 for Noise Reduction.
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/noise.jpg';
+const IMG = '/assets/blog/noise.webp';
 const html = `<p>Traffic rumble, a humming fridge, wind, the hiss between words — background noise makes even a great interview hard to listen to. This guide shows how to remove background noise from audio in a video: one click with Noise Reduction, then a few effects for rumble, hum and clarity — and how to save the cleaned audio on its own. You'll use Reelsmith, a free editor that runs in your browser, so your recordings are never uploaded.</p>
 ${fig(IMG, 'Remove background noise from audio: Parametric EQ, High-Pass, DeHum and Noise Gate on an outdoor interview clip', 'An outdoor interview with High-Pass (100 Hz), DeHum, Noise Gate and a gentle EQ on its audio — all in Effect Controls ▸ Audio.')}
 <h2>First, find out what kind of noise it is</h2>

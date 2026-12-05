@@ -11,7 +11,7 @@ const tip = (html) => `<blockquote><p><strong>Tip:</strong> ${html}</p></blockqu
 
 const html = `<p>Want to edit YouTube Shorts that people actually watch to the end? This guide takes one Short from raw phone clips to a finished upload in about fifteen minutes, using Reelsmith — a free editor that runs in your browser, with no upload and no watermark. Every step uses a real button in the editor, so you can follow along.</p>
 <p>The workflow works the same for Instagram Reels and TikTok, because all three use the same vertical 9:16 format.</p>
-${fig('/assets/shots/templates.jpg', 'Edit YouTube Shorts with the Shorts template: a 9:16 frame with a hook title, progress bar and follow button', 'The Shorts template: a hook title, a progress bar and a follow button, with your clip on V1.')}
+${fig('/assets/blog/templates.webp', 'Edit YouTube Shorts with the Shorts template: a 9:16 frame with a hook title, progress bar and follow button', 'The Shorts template: a hook title, a progress bar and a follow button, with your clip on V1.')}
 <h2>Before you edit YouTube Shorts: plan in one sentence</h2>
 <p>Good Shorts are about one thing. Before you open the editor, finish this sentence: <em>"By the end, the viewer will…"</em> — know a trick, see a result, laugh at a reaction. Everything that doesn't serve that sentence gets cut. As a result, the edit becomes much faster, because you already know what to keep.</p>
 <h2>Step 1: Start from the Shorts template</h2>
@@ -32,7 +32,7 @@ ${fig('/assets/shots/captions.jpg', 'Auto-generated captions in the Captions pan
 <h2>Step 5: Add energy with effects and sound</h2>
 <p>A Short should change something on screen every few seconds. You don't need much:</p>
 <ul><li><strong>Zoom Punch (beat)</strong> from <strong>Effects ▸ Creative Effects</strong> adds a quick push-in on a beat — great on a punchline.</li><li>A <strong>Whip Pan</strong> or <strong>Zoom In</strong> transition between two clips hides a cut and keeps the pace up.</li><li><strong>Effects ▸ Sound Effects</strong> has original sounds like Whoosh, Pop and Ding. Double-click one to add it at the playhead.</li><li>Landscape clip that leaves empty space? Drag <strong>Background Blur Fill</strong> onto it instead of cropping.</li></ul>
-${fig('/assets/shots/effects.jpg', 'Zoom Punch effect applied to a clip while editing a Short', 'Search the Effects panel — here for “zoom” — to find effects quickly.')}
+${fig('/assets/blog/effects.webp', 'Zoom Punch effect applied to a clip while editing a Short', 'Search the Effects panel — here for “zoom” — to find effects quickly.')}
 <h2>Step 6: Make the sound clean and even</h2>
 <p>Viewers forgive a shaky shot, but not bad audio. In addition, YouTube turns loud videos down, so there is no benefit in being louder than everyone else.</p>
 <ul><li>Select your clips and choose <strong>Clip ▸ Normalize Loudness…</strong> at <strong>−14 LUFS</strong> (YouTube, Spotify and most online video).</li><li>Put music on its own audio track, select it and apply <strong>Effects ▸ Smart Audio ▸ Auto Duck Music Under Voice</strong> — the music dips whenever you speak.</li></ul>
@@ -63,7 +63,7 @@ const post = {
   focusKeyword: 'edit YouTube Shorts', synonyms: 'YouTube Shorts editor, editing shorts, shorts editing, make a YouTube Short',
   keywords: 'edit youtube shorts, youtube shorts editor, how to make a youtube short, shorts template, vertical video, free',
   category: 'tips',
-  featuredImage: { src: '/assets/shots/templates.jpg', alt: 'Edit YouTube Shorts with a 9:16 template: hook title, progress bar and follow button' },
+  featuredImage: { src: '/assets/blog/templates.webp', alt: 'Edit YouTube Shorts with a 9:16 template: hook title, progress bar and follow button' },
   contentHtml: html, order: 99,
 };
 

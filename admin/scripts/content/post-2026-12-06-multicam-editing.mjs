@@ -1,8 +1,8 @@
-// Blog post, scheduled 2026-12-06 10:00 (Asia/Dhaka): "Multi-Camera Editing for Podcasts and Interviews". Image: src/assets/shots/multicam.jpg
+// Blog post, scheduled 2026-12-06 10:00 (Asia/Dhaka): "Multi-Camera Editing for Podcasts and Interviews". Image: /assets/blog/multicam.webp (in D1)
 // (scenes-blog.js "multicam"). Steps follow docs multicam (Create Multi-Camera Source Sequence, 1–9 keys, ⇧0, Switch to Camera).
 import { savePostScript, fig, tip } from './save.mjs';
 
-const IMG = '/assets/shots/multicam.jpg';
+const IMG = '/assets/blog/multicam.webp';
 const html = `<p>Filmed a podcast, an interview or a performance with two or three cameras? Cutting between the angles by hand takes hours. Multi-camera editing makes it fast: you sync the cameras once, then switch angles live while the video plays, like a TV director. This guide shows the whole workflow in Reelsmith, a free editor that runs in your browser — even big camera files stay on your computer.</p>
 ${fig(IMG, 'Multi-camera editing: three camera angles of an outdoor podcast in the Multi-Camera view of the Program monitor', 'Three angles of one recording in the Multi-Camera view. The active camera has a yellow outline; click another angle (or press 1–3) to cut to it.')}
 <h2>What you need for multi-camera editing</h2>
