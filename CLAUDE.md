@@ -33,8 +33,23 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
 3. Later, maybe: more tutorials and languages (Photopea has 67 translated homepages, `/l/<lang>/` + hreflang).
    (Desktop installers are dropped.)
 
-## Status (last updated 2026-11-18) — read this to pick up where we left off
-Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-11-18: 376 passed, 0 failed).
+## Status (last updated 2026-12-05) — read this to pick up where we left off
+Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-12-05: 393 passed, 0 failed;
+`npm test -- --live --mode=web` 2026-12-05: 136 passed, 0 failed).
+- **2026-12-05 — content moved fully into D1 (owner's decision, "like Algo Matryx"):** GitHub has only code. Blog,
+  tutorials, sitemap, llms.txt, search index and all post images are served by the website Worker from D1 (see
+  "Blog admin ▸ Content in D1"). The 33 post screenshots were moved into D1 as optimised WebP (+ 400–1280 px versions,
+  `media_variants`, migration 0002 applied live) and 28 post-only screenshots deleted from git. The admin's "Publish site"
+  commits are gone (one last one, dae6603, came from the old admin during the switch and was undone in 8a3546a).
+  Post scripts save through the content API (`ADMIN_API_TOKEN` set on reelsmith-admin and in admin/.env.local by the
+  owner) — no wrangler needed. The admin's old `GITHUB_TOKEN` secret is unused (owner may delete it).
+- **2026-12-05 — Noise Reduction (editor):** spectral noise reduction that learns the clip's noise from its quiet
+  moments (`src/js/denoise.js` + worklet `rs-denoise` in `src/js/worklets/gate.js`); right-click / Clip ▸ **Reduce
+  Background Noise**, Effects ▸ Audio Effects ▸ Noise Reduction (Reduction dB, Sensitivity, Learn Noise Again). Runs
+  before the clip's gain; in playback, every export (also Export Audio, captions); the exporter compensates its 1024-sample
+  delay and pre-rolls each 10 s segment. Task guide `/?tool=denoise` (no tool page yet). Blog post "remove background
+  noise" (live 2026-12-04) rewritten around it. Mono clips through it: output at −3 dB per side (matches the panner).
+- **2026-12-05 — admin Next.js 16.4.3 → 16.4.6** (security advisory: 'use cache' information disclosure / cache leak).
 - **Website (94 URLs):** homepage = editor with a Photopea-style first-visit intro; `/features/`, `/tools/` (15 task
   pages), `/tutorials/` (6), `/blog/` (3), `/docs/` (60), `/contact/`, about/privacy/terms. Sitemap + robots
   (`Disallow: /api/`, `/admin`). Articles get heading anchors, "On this page", "Related guides", image sizes.
@@ -94,6 +109,8 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   Owner requests indexing by hand (~10/day).
 - Owner to do by hand: Search Console ▸ URL Inspection ▸ Request indexing for key pages (~10/day);
   `www` → root Redirect Rule in Cloudflare; confirm the contact form email arrives.
+- Possible: a `/tools/remove-background-noise/` page (the `denoise` guide exists); a new screenshot for the noise post
+  showing Noise Reduction (its image still shows High-Pass/DeHum/Noise Gate — caption still accurate).
 - Later: Brevo domain authentication for reelsmithapp.com (better deliverability) → set `CONTACT_FROM` to
   e.g. contact@reelsmithapp.com in wrangler.jsonc. Ads (see Roadmap 2). Homepage translations.
 - Known flake: touch-mode tests occasionally fail when a tap lands while the page is still busy (long-press
