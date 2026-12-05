@@ -47,7 +47,7 @@
   <url><loc>https://reelsmithapp.com/docs/audio/</loc><lastmod>2026-11-29</lastmod><priority>0.5</priority></url>
   <url><loc>https://reelsmithapp.com/docs/voice-sfx/</loc><lastmod>2026-11-29</lastmod><priority>0.5</priority></url>
   <url><loc>https://reelsmithapp.com/docs/audio-mixing/</loc><lastmod>2026-11-29</lastmod><priority>0.5</priority></url>
-  <url><loc>https://reelsmithapp.com/docs/audio-effects/</loc><lastmod>2026-11-29</lastmod><priority>0.5</priority></url>
+  <url><loc>https://reelsmithapp.com/docs/audio-effects/</loc><lastmod>2026-12-05</lastmod><priority>0.5</priority></url>
   <url><loc>https://reelsmithapp.com/docs/voiceover/</loc><lastmod>2026-11-29</lastmod><priority>0.5</priority></url>
   <url><loc>https://reelsmithapp.com/docs/captions/</loc><lastmod>2026-11-29</lastmod><priority>0.5</priority></url>
   <url><loc>https://reelsmithapp.com/docs/sequence-settings/</loc><lastmod>2026-11-29</lastmod><priority>0.5</priority></url>
@@ -68,6 +68,7 @@
   <url><loc>https://reelsmithapp.com/tutorials/animated-text-titles/</loc><lastmod>2026-11-09</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/tutorials/make-quiet-audio-louder/</loc><lastmod>2026-11-09</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/tutorials/add-subscribe-button-to-video/</loc><lastmod>2026-11-09</lastmod><priority>0.8</priority></url>
+  <url><loc>https://reelsmithapp.com/blog/how-to-add-transitions-between-video-clips/</loc><lastmod>2026-11-18</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/blog/how-to-make-a-picture-in-picture-video/</loc><lastmod>2026-11-18</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/blog/how-to-record-a-voiceover/</loc><lastmod>2026-11-18</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/blog/how-to-make-a-speed-ramp/</loc><lastmod>2026-11-18</lastmod><priority>0.8</priority></url>
@@ -82,7 +83,7 @@
   <url><loc>https://reelsmithapp.com/blog/introducing-reelsmith/</loc><lastmod>2026-11-09</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/blog/private-video-editing-in-the-browser/</loc><lastmod>2026-11-09</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/tutorials/</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
-  <url><loc>https://reelsmithapp.com/blog/</loc><lastmod>2026-12-01</lastmod><priority>0.6</priority></url>
+  <url><loc>https://reelsmithapp.com/blog/</loc><lastmod>2026-12-05</lastmod><priority>0.6</priority></url>
   <url><loc>https://reelsmithapp.com/tools/add-subtitles-to-video/</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/tools/trim-video/</loc><lastmod>2026-12-01</lastmod><priority>0.8</priority></url>
   <url><loc>https://reelsmithapp.com/tools/merge-videos/</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
@@ -103,5 +104,5 @@
   <url><loc>https://reelsmithapp.com/privacy/</loc><lastmod>2026-11-16</lastmod><priority>0.3</priority></url>
   <url><loc>https://reelsmithapp.com/terms/</loc><lastmod>2026-11-08</lastmod><priority>0.3</priority></url>
   <url><loc>https://reelsmithapp.com/contact/</loc><lastmod>2026-11-29</lastmod><priority>0.4</priority></url>
-  <url><loc>https://reelsmithapp.com/features/</loc><lastmod>2026-11-29</lastmod><priority>1.0</priority></url>
+  <url><loc>https://reelsmithapp.com/features/</loc><lastmod>2026-12-05</lastmod><priority>1.0</priority></url>
 </urlset>

@@ -295,6 +295,7 @@
     RS.commit('Audio gain', () => sel.forEach((c) => { RS.getClip(c.id).props.gain = RS.clamp(+v, -40, 30); }));
   };
   C.normalizeLoudness = () => RS.loudness.dialog();
+  C.reduceNoise = () => RS.denoise.cmd();
   C.frameHold = () => {
     const c = videoUnderPlayhead();
     if (!c) return RS.toast('Put the playhead over a video clip');

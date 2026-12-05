@@ -255,7 +255,7 @@
     ]],
     ['Clip', [
       ['Split at Playhead', 'split', MOD + 'K'], ['Split All Tracks at Playhead', 'splitAll', '⇧' + MOD + 'K'], ['Link / Unlink', 'toggleLink', MOD + 'L'],
-      ['Enable / Disable', 'toggleEnable', '⇧E'], ['Audio Gain…', 'clipGain', 'G'], ['Normalize Loudness…', 'normalizeLoudness'], sep,
+      ['Enable / Disable', 'toggleEnable', '⇧E'], ['Audio Gain…', 'clipGain', 'G'], ['Normalize Loudness…', 'normalizeLoudness'], ['Reduce Background Noise', 'reduceNoise'], sep,
       ['Add Frame Hold', 'frameHold'], ['Insert Frame Hold Segment', 'insertHold'], ['Reverse Clip', 'reverseClip'],
       ['Replace With Source Monitor Clip', 'replaceWithSource'], ['Speed/Duration…', 'speedDuration', MOD + 'R'], sep,
       ['Apply Video Transition', 'applyTransition', MOD + 'D'], ['Apply Audio Transition', 'applyAudioTransition', '⇧' + MOD + 'D'], sep,
@@ -460,6 +460,7 @@
     compress: { title: 'Compress a video', steps: ['Import your video and drag it onto the timeline.', 'Click <b>Export</b> and choose <b>Review copy (small file)</b> — or keep the size and set <b>Quality</b> lower.', 'Click <b>Export</b>.'], actions: [IMPORT, ['Export…', 'export']] },
     gif: { title: 'Make a GIF from a video', steps: ['Import your video and drag it onto the timeline.', 'Trim it to the moment you want — short GIFs (2–10 s) look best.', 'Click <b>Export as GIF</b>, pick a size and frame rate, and save.'], actions: [IMPORT, ['Export as GIF…', 'exportGif']] },
     audio: { title: 'Extract audio from a video', steps: ['Import your video and drag it onto the timeline.', 'Optional: trim it, or set In and Out points (I and O) around the part you need.', 'Click <b>Export Audio</b> and choose AAC (.m4a) or WAV.'], actions: [IMPORT, ['Export Audio…', 'exportAudio']] },
+    denoise: { title: 'Remove background noise', steps: ['Import your video and drag it onto the timeline.', 'Right-click the clip and choose <b>Reduce Background Noise</b> — Reelsmith learns the noise from the quiet moments.', 'Play it back. Too much noise left? Raise <b>Reduction</b> in Effect Controls ▸ Audio; voice sounds thin? Lower it.', 'Click <b>Export</b> for the cleaned video, or <b>Export Audio</b> for just the sound (M4A or WAV).'], actions: [IMPORT, ['Export Audio…', 'exportAudio']] },
     blur: { title: 'Add a blurred background', tab: 'effects', search: 'blur fill', steps: ['Open <b>Sequence Settings</b> and choose Vertical 9:16 (or another size).', 'Import your video and drag it onto the timeline.', 'Drag <b>Background Blur Fill</b> from the Effects panel onto the clip, then <b>Export</b>.'], actions: [['Sequence Settings', 'sequenceSettings'], IMPORT] },
   };
   // A small step-by-step card in the editor (tool pages, templates). g: { title, steps: [html], actions: [[label, cmd]] }.

@@ -442,6 +442,13 @@
     const A = (k) => () => RS.getClip(a.id).afx[k];
     const fx = a.afx || {};
     const head = (t) => RS.h('div', { class: 'ec-sub-head' }, t);
+    if (fx.nr) {
+      rows.push(head('Noise Reduction'),
+        objRow('Reduction', () => A('nr')().reduction, (v) => { A('nr')().reduction = v; }, 0, 40, 0.5, 'dB', 15),
+        objRow('Sensitivity', () => A('nr')().sensitivity, (v) => { A('nr')().sensitivity = v; }, 1, 10, 0.5, '', 4),
+        RS.h('div', { class: 'ec-row flex' }, RS.h('div', { class: 'sw-space' }), RS.h('label', null, fx.nr.profile ? 'Noise profile learned' : 'No noise profile yet'),
+          RS.h('button', { class: 'btn small', title: 'Measure the background noise of this clip again (after trimming it, for example)', onclick: () => RS.denoise.relearn(a.id) }, 'Learn Noise Again')));
+    }
     if (fx.eq) rows.push(head('Parametric EQ'),
       objRow('Low (200 Hz)', () => A('eq')().low, (v) => { A('eq')().low = v; }, -18, 18, 0.5, 'dB', 0),
       objRow('Mid', () => A('eq')().mid, (v) => { A('eq')().mid = v; }, -18, 18, 0.5, 'dB', 0),

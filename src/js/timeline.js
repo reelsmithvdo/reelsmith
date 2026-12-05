@@ -1045,6 +1045,7 @@
         { label: c.reverse ? 'Un-reverse Clip' : 'Reverse Clip', disabled: !RS.isElementClip(c), run: () => RS.cmd('reverseClip') },
         { label: 'Audio Gain…', key: 'G', disabled: !sel.some((x) => x.type === 'audio' || x.type === 'nestAudio'), run: () => RS.cmd('clipGain') },
         { label: 'Normalize Loudness…', disabled: !sel.some((x) => x.type === 'audio'), run: () => RS.cmd('normalizeLoudness') },
+        { label: 'Reduce Background Noise', disabled: !sel.some((x) => RS.linked(x).some((y) => y.type === 'audio')), run: () => RS.cmd('reduceNoise') },
         { label: 'Replace With Source Monitor Clip', disabled: !RS.sourceMonitor.mediaId, run: () => RS.cmd('replaceWithSource') },
         { label: 'Apply Default Transitions', key: '⌘D', disabled: !vis.length, run: () => RS.cmd('applyTransition') },
         { label: 'Add Fade In/Out', run: () => RS.cmd('addFades') },

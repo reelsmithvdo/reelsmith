@@ -78,7 +78,19 @@
     return src;
   }
 
+  // Noise Reduction is a short-time FFT with state and a fixed delay: render a little earlier than asked
+  // (so each 10-second segment starts warmed up, without a gap) and drop that pre-roll.
   async function renderAudio(a, b) {
+    const pre = RS.denoise && RS.denoise.used() ? 0.25 : 0;
+    if (!pre) return renderRaw(a, b);
+    const raw = await renderRaw(a - pre, b);
+    const len = Math.max(1, Math.round((b - a) * raw.sampleRate)), off = raw.length - len;
+    const out = new AudioBuffer({ numberOfChannels: raw.numberOfChannels, length: len, sampleRate: raw.sampleRate });
+    for (let ch = 0; ch < raw.numberOfChannels; ch++) out.copyToChannel(raw.getChannelData(ch).subarray(off, off + len), ch);
+    return out;
+  }
+
+  async function renderRaw(a, b) {
     const sr = 48000;
     const len = Math.max(1, Math.round((b - a) * sr));
     const oc = new OfflineAudioContext(2, len, sr);
@@ -105,7 +117,11 @@
     for (const list of runs.values()) for (const r of list) {
       const src = await audioSourceFor(r.c.mediaId);
       const gain = oc.createGain();
-      // gain → audio effects → pan → mix (same chain as playback)
+      // [noise reduction →] gain → audio effects → pan → mix (same chain as playback)
+      const nr = RS.denoise ? RS.denoise.node(oc, r.c.afx, gateOk) : null;
+      const input = nr || gain;
+      if (nr) nr.connect(gain);
+      const lead = nr ? RS.denoise.LATENCY : 0; // play the source this much earlier to cancel the worklet's delay
       const fx = E().buildAfx(oc, r.c.afx, gateOk);
       const panner = oc.createStereoPanner();
       if (fx.length) { gain.connect(fx[0]); fx[fx.length - 1].connect(panner); } else gain.connect(panner);
@@ -123,10 +139,10 @@
         if (buf) {
           for (let ch = 0; ch < buf.numberOfChannels; ch++) buf.getChannelData(ch).reverse();
           const node = oc.createBufferSource();
-          node.buffer = buf; node.connect(gain);
-          let when = r.T0 - a, offset = (hi - r.mt0);
+          node.buffer = buf; node.connect(input);
+          let when = r.T0 - a - lead, offset = (hi - r.mt0);
           if (when < 0) { offset -= when; when = 0; }
-          if (offset < buf.duration) { node.start(when, offset); node.stop(Math.max(when, Math.min(runEnd, b - a))); }
+          if (offset < buf.duration) { node.start(when, offset); node.stop(Math.max(when, Math.min(runEnd - lead, b - a))); }
         }
         continue;
       }
@@ -134,12 +150,12 @@
       const place = (buffer, ts) => {
         const node = oc.createBufferSource();
         node.buffer = buffer;
-        node.connect(gain);
-        let when = r.T0 - a + (ts - r.mt0), offset = 0;
+        node.connect(input);
+        let when = r.T0 - a + (ts - r.mt0) - lead, offset = 0;
         if (when < 0) { offset = -when; when = 0; }
         if (offset >= buffer.duration) return;
         node.start(when, offset);
-        node.stop(Math.max(when, Math.min(runEnd, b - a)));
+        node.stop(Math.max(when, Math.min(runEnd - lead, b - a)));
       };
       if (src.buffer) place(src.buffer, 0);
       else for await (const wb of src.sink.buffers(Math.max(0, r.mt0 - 0.05), mtEnd + 0.05)) place(wb.buffer, wb.timestamp);

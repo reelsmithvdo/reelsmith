@@ -5,7 +5,7 @@
 Key facts:
 - Price: free (paid for by ads on the website pages, never inside the editor).
 - Privacy: media files stay on the user's computer; nothing is uploaded to a server.
-- Features: multi-track timeline, titles and animated text, transitions, effects, color correction, keyframes, masks, audio tools (auto ducking, noise gate, de-hum, sound effects), automatic captions (Whisper speech-to-text running locally), export to MP4, WebM, GIF, M4A and WAV.
+- Features: multi-track timeline, titles and animated text, transitions, effects, color correction, keyframes, masks, audio tools (background noise reduction, auto ducking, noise gate, de-hum, sound effects), automatic captions (Whisper speech-to-text running locally), export to MP4, WebM, GIF, M4A and WAV.
 - No AI features apart from local speech-to-text for captions.
 - Made by Algo Matryx (https://algomatryx.com/). Contact: reelsmith.vdo@gmail.com, https://reelsmithapp.com/contact/
 
@@ -41,6 +41,7 @@ Key facts:
 - [How to Add an Animated Subscribe Button to Your Video](https://reelsmithapp.com/tutorials/add-subscribe-button-to-video/): Add an animated subscribe button to your video with a transparent background and click-and-bell sound. Change the text and colours — free, in your browser.
 
 ## Blog
+- [How to Add Transitions Between Video Clips (and When Not To)](https://reelsmithapp.com/blog/how-to-add-transitions-between-video-clips/): Add transitions between video clips: Cross Dissolve with one shortcut, change length and type, and pick the right one for each cut — free in your browser.
 - [How to Make a Picture-in-Picture Video (Free and Easy)](https://reelsmithapp.com/blog/how-to-make-a-picture-in-picture-video/): Make a picture-in-picture video in a few clicks: a small face-cam in the corner with a shadow, round shape or animation — free in your browser, no upload.
 - [How to Record a Voiceover for a Video (Free, No App)](https://reelsmithapp.com/blog/how-to-record-a-voiceover/): Record a voiceover for a video on the timeline while it plays, make the voice clear, add music and captions — free in your browser, nothing uploaded.
 - [How to Make a Speed Ramp (Smooth Slow Motion, Free)](https://reelsmithapp.com/blog/how-to-make-a-speed-ramp/): Make a speed ramp step by step: Time Remap keyframes that slow the action down and speed it back up, plus slow and fast motion — free in your browser.

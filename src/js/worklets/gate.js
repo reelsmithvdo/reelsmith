@@ -58,3 +58,118 @@ class RsPitch extends AudioWorkletProcessor {
   }
 }
 registerProcessor('rs-pitch', RsPitch);
+
+// Noise reduction (spectral subtraction). Short-time FFT (1024 samples, 75 % overlap, sqrt-Hann windows);
+// each frequency bin is turned down by how much of its power is the learned noise profile
+// (processorOptions.profile: noise power per bin in dB, measured by RS.denoise.learn at 48 kHz with the same
+// FFT). Gains are smoothed over time and frequency against "musical noise". The output is delayed by exactly
+// N samples (RsDenoise.N); the exporter schedules sources that much earlier.
+class RsDenoise extends AudioWorkletProcessor {
+  constructor(opts) {
+    super();
+    const o = (opts && opts.processorOptions) || {};
+    const N = this.N = 1024, H = this.H = 256, B = N / 2 + 1;
+    this.floor = Math.pow(10, -(o.reduction ?? 15) / 20);
+    this.alpha = Math.max(0.25, (o.sensitivity ?? 4) * 0.75); // over-subtraction: 4 → 3
+    this.noise = new Float32Array(B);
+    const prof = o.profile || [], pr = o.profileRate || 48000, pn = prof.length ? (prof.length - 1) * 2 : N;
+    for (let k = 0; k < B; k++) {
+      // map this context's bin to the profile's bin by frequency (the context may run at 44.1 kHz)
+      const f = (k * sampleRate) / N, x = (f * pn) / pr, i = Math.floor(x), t = x - i;
+      const a = prof[Math.min(prof.length - 1, i)], b = prof[Math.min(prof.length - 1, i + 1)];
+      this.noise[k] = prof.length ? Math.pow(10, ((a ?? -200) * (1 - t) + (b ?? -200) * t) / 10) : 0;
+    }
+    this.win = new Float32Array(N);
+    for (let i = 0; i < N; i++) this.win[i] = Math.sqrt(0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+    this.inR = [new Float32Array(N), new Float32Array(N)];
+    this.outR = [new Float32Array(N), new Float32Array(N)];
+    this.re = [new Float32Array(N), new Float32Array(N)];
+    this.im = [new Float32Array(N), new Float32Array(N)];
+    this.p = new Float32Array(B); this.ps = new Float32Array(B);
+    this.g = new Float32Array(B).fill(1);
+    this.gs = new Float32Array(B).fill(1);
+    this.w = 0; this.cnt = 0;
+    // FFT tables
+    this.rev = new Uint32Array(N);
+    const bits = Math.log2(N);
+    for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); this.rev[i] = r; }
+    this.cos = new Float32Array(N / 2); this.sin = new Float32Array(N / 2);
+    for (let i = 0; i < N / 2; i++) { this.cos[i] = Math.cos((2 * Math.PI * i) / N); this.sin[i] = Math.sin((2 * Math.PI * i) / N); }
+  }
+  fft(re, im, inv) {
+    const N = this.N, rev = this.rev;
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1, step = N / size;
+      for (let s = 0; s < N; s += size) {
+        for (let j = 0, k = 0; j < half; j++, k += step) {
+          const wr = this.cos[k], wi = inv ? this.sin[k] : -this.sin[k];
+          const a = s + j, b = a + half;
+          const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+  }
+  frame(nch) {
+    const N = this.N, B = N / 2 + 1, w = this.w, win = this.win;
+    for (let ch = 0; ch < nch; ch++) {
+      const re = this.re[ch], im = this.im[ch], src = this.inR[ch];
+      for (let j = 0; j < N; j++) { re[j] = src[(w + j) % N] * win[j]; im[j] = 0; }
+      this.fft(re, im, false);
+    }
+    // gain per bin from the mean power of the channels (same gain on both keeps the stereo image)
+    const g = this.g, gs = this.gs, nz = this.noise, a = this.alpha, fl = this.floor;
+    const P = this.p, ps = this.ps;
+    for (let k = 0; k < B; k++) {
+      let p = 0;
+      for (let ch = 0; ch < nch; ch++) p += this.re[ch][k] * this.re[ch][k] + this.im[ch][k] * this.im[ch][k];
+      P[k] = p / nch;
+    }
+    // smooth the power over 5 bins and a few frames: noise alone then rarely pokes above the profile
+    for (let k = 0; k < B; k++) {
+      let s = 0, m = 0;
+      for (let d = -2; d <= 2; d++) { const j = k + d; if (j >= 0 && j < B) { s += P[j]; m++; } }
+      s /= m;
+      ps[k] = s > 4 * ps[k] ? s : ps[k] * 0.6 + s * 0.4; // smoothed; a big jump (speech onset) is taken at once
+      const v = ps[k] > 0 ? 1 - (a * nz[k]) / ps[k] : 0;
+      g[k] = v > 0 ? Math.sqrt(v) : 0;
+    }
+    for (let k = 0; k < B; k++) {
+      const s = (g[Math.max(0, k - 1)] + 2 * g[k] + g[Math.min(B - 1, k + 1)]) / 4;
+      gs[k] += (s - gs[k]) * (s > gs[k] ? 0.8 : 0.35);
+    }
+    const scale = 0.5 / N; // sqrt-Hann² at 75 % overlap sums to 2; the inverse FFT is unnormalised
+    for (let ch = 0; ch < nch; ch++) {
+      const re = this.re[ch], im = this.im[ch], out = this.outR[ch];
+      for (let k = 0; k < B; k++) {
+        const v = Math.max(fl, gs[k]);
+        re[k] *= v; im[k] *= v;
+        if (k > 0 && k < N / 2) { re[N - k] = re[k]; im[N - k] = -im[k]; }
+      }
+      this.fft(re, im, true);
+      for (let j = 0; j < N; j++) out[(w + j) % N] += re[j] * win[j] * scale;
+    }
+  }
+  process(inputs, outputs) {
+    const input = inputs[0], output = outputs[0];
+    const n = output[0].length, N = this.N;
+    const nch = input && input.length > 1 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const w = this.w;
+      for (let ch = 0; ch < 2; ch++) {
+        const x = input && input.length ? (input[ch] || input[0])[i] : 0;
+        this.inR[ch][w] = x;
+      }
+      // mono in: both outputs at −3 dB, as a stereo panner at centre does with a mono input
+      if (nch === 1) { const y = this.outR[0][w] * Math.SQRT1_2; for (let ch = 0; ch < output.length; ch++) output[ch][i] = y; }
+      else for (let ch = 0; ch < output.length; ch++) output[ch][i] = this.outR[ch & 1][w];
+      this.outR[0][w] = 0; this.outR[1][w] = 0;
+      this.w = (w + 1) % N;
+      if (++this.cnt === this.H) { this.cnt = 0; this.frame(nch); }
+    }
+    return true;
+  }
+}
+RsDenoise.N = 1024;
+registerProcessor('rs-denoise', RsDenoise);

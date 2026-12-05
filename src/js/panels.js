@@ -258,6 +258,7 @@
       { id: 'ultrakey', name: 'Ultra Key (Green Screen)', kind: 'visual', key: true },
     ] },
     { group: 'Audio Effects', items: [
+      { id: 'nr', name: 'Noise Reduction', kind: 'audio', afx: 'nr', def: { reduction: 15, sensitivity: 4 }, action: (clips) => RS.denoise.apply(clips) },
       { id: 'eq', name: 'Parametric EQ (3-band)', kind: 'audio', afx: 'eq', def: { low: 0, mid: 0, high: 0, midFreq: 1000 } },
       { id: 'comp', name: 'Compressor', kind: 'audio', afx: 'comp', def: { threshold: -24, ratio: 4, makeup: 3 } },
       { id: 'hp', name: 'High-Pass (remove rumble)', kind: 'audio', afx: 'hp', def: { freq: 80 } },

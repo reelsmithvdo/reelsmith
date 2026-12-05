@@ -25,7 +25,7 @@ Make a logo transparent, or drop the white or green background from an overlay v
 Lumetri-style color with basic correction, creative looks, curves and color wheels, checked on a waveform, vectorscope and histogram. See [[lumetri|Lumetri Color]].
 
 ### Audio that sounds right
-Volume up to 300 %, loudness normalization, EQ, compressor, noise gate and hum removal, voice effects, 19 built-in sound effects and automatic music ducking under speech. See [[audio-effects|Audio effects]].
+Volume up to 300 %, loudness normalization, background noise reduction, EQ, compressor, noise gate and hum removal, voice effects, 19 built-in sound effects and automatic music ducking under speech. See [[audio-effects|Audio effects]].
 
 ### Fast export
 H.264 MP4 or WebM, faster than real time, with presets for YouTube, Shorts, Reels, TikTok, Instagram and more. Vertical or landscape is picked from your footage automatically. See [[export|Exporting a video]].

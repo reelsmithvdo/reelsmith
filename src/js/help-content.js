@@ -842,13 +842,14 @@ Select audio clips ▸ right-click ▸ **Normalize Loudness…** and choose a ta
       id: 'audio-effects', cat: 'Audio', title: 'Audio effects: EQ, compressor, noise removal',
       body: `Find these in **Effects ▸ Audio Effects** and drag them onto an audio clip. Their controls appear in Effect Controls ▸ Audio; remove one with its chip.
 
+- **Noise Reduction:** removes steady background noise — hiss, fan, air conditioning, traffic hum, room noise — also *while* someone speaks. Right-click a clip ▸ **Reduce Background Noise** (or drag the effect onto its audio). Reelsmith listens to the clip's quiet moments to learn what the noise sounds like, then turns that sound down everywhere. **Reduction** sets how far the noise is lowered (15 dB is natural; go higher for loud noise, lower if the voice sounds watery or thin); **Sensitivity** sets how much counts as noise. After trimming a clip, or if the clip has almost no pauses, click **Learn Noise Again**. Works best on steady noise; it can't remove music or other people talking. Everything runs on your computer.
 - **Parametric EQ (3-band):** Low (200 Hz), Mid (adjustable frequency) and High (4 kHz), ±18 dB. Cut lows to reduce boominess, lift highs for clarity.
 - **Compressor:** evens out loud and quiet parts. Threshold, Ratio and Make-up gain.
 - **High-Pass (remove rumble):** cuts traffic, wind and handling noise below the cut-off (80 Hz is a good start for voice).
 - **DeHum:** removes 50 Hz or 60 Hz electrical hum and its harmonics.
 - **Noise Gate:** silences the clip while it is quieter than the threshold — removes background hiss between words.
 
-Effects are heard during playback and included in the export.`,
+Effects are heard during playback and included in the export — also in **File ▸ Export Audio**, which saves just the cleaned sound as M4A or WAV.`,
     },
     {
       id: 'voiceover', cat: 'Audio', title: 'Recording a voice-over',
