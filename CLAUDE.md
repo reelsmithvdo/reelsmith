@@ -10,8 +10,8 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
   original product: own design and code, never copied from Adobe or any other editor.
 - **Your files never leave your computer**: editing, captions and export run in the browser. This is a
   core selling point — never add uploads of user media.
-- **No AI features**, except local Whisper speech-to-text for auto captions and the RNNoise model for Noise Reduction
-  (owner's request 2026-12-21) — both run on the user's device and download only when used.
+- **No AI features**, except local Whisper speech-to-text for auto captions and the RNNoise / DeepFilterNet 3 models for
+  Noise Reduction (owner's request 2026-12-21) — both run on the user's device and download only when used.
 - **Website only (owner's instruction, 2026-11-09): no more work on the desktop app.** Don't test,
   change or plan desktop (Electron) features. The desktop code stays in the repo (and in the `desktop`
   branch / `desktop-v1.0` tag) only as a backup. Phone apps: not planned. The editor is responsive (desktop browsers, iPad,
@@ -35,13 +35,18 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
    (Desktop installers are dropped.)
 
 ## Status (last updated 2026-12-05) — read this to pick up where we left off
-- **2026-12-21 (live; live tests 138 passed, 0 failed) — AI Noise Reduction:** Reduce Background Noise now uses RNNoise (Xiph, ~150 KB
-  WebAssembly in `src/vendor/rnnoise/`, fetched only on first use; worklet `rs-rnnoise` in `src/js/worklets/gate.js`,
-  latency 960 samples, compensated in export). `afx.nr.mode` = 'ai' (default) | 'profile' (old learned-profile method,
-  kept as Method ▸ Learned noise profile; old projects without a mode keep it). Why: recordings whose pauses are
-  near-silent (phone/app gating, e.g. the owner's CrPC clip) gave the profile method nothing to learn. Editor CSP got
-  `'wasm-unsafe-eval'`. RNNoise removes room/fan/traffic (pink/brown) noise 40+ dB; barely touches flat white hiss and
-  hum (use DeHum).
+- **2026-12-21 — AI Noise Reduction ("Clean Up Audio"):** right-click / Clip menu item renamed from "Reduce Background
+  Noise" to **Clean Up Audio** (owner's wish); the effect is still "Noise Reduction". `afx.nr.mode`:
+  'ai' = Standard (default): RNNoise (Xiph, ~150 KB WebAssembly in `src/vendor/rnnoise/`; worklet `rs-rnnoise` in
+  `src/js/worklets/gate.js`, latency 960 samples); 'hq' = High quality: DeepFilterNet 3 (official libDF engine built by
+  us to WebAssembly + official model, ~10 MB download, `src/vendor/deepfilternet/` with build recipe in README.txt;
+  worklet `rs-dfn` in `src/js/worklets/dfn.js`, mono voice, latency 1920 samples, Reduction = its attenuation limit,
+  ≥ 1 dB because libDF's bypass below 0.01 dB has no delay); 'profile' = the old learned-profile method (old projects
+  without a mode keep it). All download only on first use and run on the device; export compensates each latency.
+  Why: recordings whose pauses are near-silent (phone/app gating, e.g. the owner's CrPC clip) gave the profile method
+  nothing to learn. Editor CSP got `'wasm-unsafe-eval'`. RNNoise removes room/fan/traffic noise 40+ dB but barely
+  touches flat white hiss and hum (use DeHum); DeepFilterNet removes ~18 dB between words on the CrPC clip and lowers
+  its roomy voice ~4 dB. AI methods treat music as noise — voice only. Blog post "remove background noise" rewritten.
 
 Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-12-05: 393 passed, 0 failed;
 `npm test -- --live --mode=web` 2026-12-05: 136 passed, 0 failed).

@@ -402,7 +402,7 @@
       }
       if (ent.gain) {
         // (re)build the effect chain when the clip's audio effects change
-        const akey = JSON.stringify(c.afx || null) + '|' + it.bus + '|' + !!E.gateReady;
+        const akey = JSON.stringify((RS.denoise ? RS.denoise.chainAfx(c.afx) : c.afx) || null) + '|' + it.bus + '|' + !!E.gateReady;
         if (ent.afxKey !== akey) {
           ent.gain.disconnect(); ent.pan.disconnect(); (ent.afx || []).forEach((n) => n.disconnect());
           // Noise Reduction goes before the gain (its profile was measured at unity gain)
@@ -414,6 +414,7 @@
           ent.pan.connect(E.bus(it.bus).input);
           ent.afxKey = akey;
         }
+        if (ent.nr && RS.denoise) RS.denoise.update(ent.nr, c.afx); // live Reduction changes (High quality)
         ent.gain.gain.setTargetAtTime(it.forward && it.active ? Math.max(0, it.gain) : 0, now, 0.012);
         ent.pan.pan.setTargetAtTime(it.pan, now, 0.02);
       }

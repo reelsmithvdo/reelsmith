@@ -61,8 +61,8 @@ const mixOf = async (t, which, ai) => {
   await t.page(async (which, ai) => {
     const [m] = await T.import(window.__sp[which]);
     T.place(m.id, 'A1', 0);
-    if (ai) await RS.denoise.apply(T.clips('audio'));
-    window.__mix[which + (ai ? '+ai' : '')] = await RS.fastExport.renderMix(0.3, window.__sp.secs - 0.3);
+    if (ai) await RS.denoise.apply(T.clips('audio'), ai === true ? 'ai' : ai);
+    window.__mix[which + (ai ? '+' + (ai === true ? 'ai' : ai) : '')] = await RS.fastExport.renderMix(0.3, window.__sp.secs - 0.3);
   }, which, ai);
 };
 // Compare two mixes from window.__mix: RMS of each, of their difference, and their correlation at lag 0.
@@ -76,13 +76,13 @@ const cmp = (t, a, b) => t.page((a, b) => {
 module.exports = {
   name: 'Audio',
   tests: {
-    'Reduce Background Noise (right-click) turns on AI Noise Reduction: cleaner voice, in sync': async (t) => {
+    'Clean Up Audio (right-click) turns on AI Noise Reduction: cleaner voice, in sync': async (t) => {
       await speechSetup(t);
       await mixOf(t, 'clean'); await mixOf(t, 'noisy');
       await t.reset();
       await t.page(async () => { const [m] = await T.import(window.__sp.noisy); T.place(m.id, 'A1', 0); });
       if (t.isTouch) await t.longPress('.tl-clip.type-audio'); else await t.rightClick('.tl-clip.type-audio');
-      const i = await t.eval(`[...document.querySelectorAll('.ctx-item')].findIndex((e) => /Reduce Background Noise/.test(e.textContent))`);
+      const i = await t.eval(`[...document.querySelectorAll('.ctx-item')].findIndex((e) => /Clean Up Audio/.test(e.textContent))`);
       t.ok(i >= 0, 'menu item missing');
       await t.click('.ctx-item', { mouse: !t.isTouch, index: i });
       await t.until(`T.clips('audio')[0].afx && T.clips('audio')[0].afx.nr && T.clips('audio')[0].afx.nr.mode === 'ai'`, 15000, 'AI Noise Reduction not applied');
@@ -111,6 +111,33 @@ module.exports = {
       });
       const z = await cmp(t, 'noise+ai0', 'noise');
       t.gt(z.corr, 0.99, `Reduction 0 dB should give back the original (corr ${z.corr.toFixed(3)})`);
+    },
+    'Noise Reduction ▸ High quality (DeepFilterNet 3) removes noise, keeps speech, stays in sync': async (t) => {
+      await speechSetup(t);
+      await mixOf(t, 'clean'); await mixOf(t, 'clean', 'hq'); await mixOf(t, 'noise'); await mixOf(t, 'noise', 'hq');
+      await mixOf(t, 'noisy'); await mixOf(t, 'noisy', 'hq');
+      const sp = await cmp(t, 'clean+hq', 'clean'), nz = await cmp(t, 'noise+hq', 'noise');
+      const before = await cmp(t, 'noisy', 'clean'), after = await cmp(t, 'noisy+hq', 'clean');
+      t.gt(sp.corr, 0.95, `speech changed too much (corr ${sp.corr.toFixed(3)})`);
+      t.near(sp.a / sp.b, 1, 0.25, 'speech level changed');
+      t.lt(nz.a, nz.b / 10, `noise alone not removed (≥ 20 dB): ${nz.b.toFixed(4)} → ${nz.a.toFixed(4)}`);
+      t.lt(after.diff, before.diff / 2, `noisy speech not cleaned: error ${before.diff.toFixed(4)} → ${after.diff.toFixed(4)}`);
+      t.gt(after.corr, 0.95, `cleaned speech doesn't match (corr ${after.corr.toFixed(3)})`);
+      // Reduction 0 dB ≈ the original, still in sync (libDF's own bypass below 0.01 dB has no delay — must not be used)
+      await t.page(async () => {
+        RS.commit('r', () => { RS.getClip(T.clips('audio')[0].id).afx.nr.reduction = 0; });
+        window.__mix['noisy+hq0'] = await RS.fastExport.renderMix(0.3, window.__sp.secs - 0.3);
+      });
+      const z = await cmp(t, 'noisy+hq0', 'noisy');
+      t.gt(z.corr, 0.95, `Reduction 0 dB should give back about the original, in sync (corr ${z.corr.toFixed(3)})`);
+      // Method select in Effect Controls switches between the three
+      await t.page(() => { T.select(T.clips('audio')[0].id); RS.emit('show-tab', 'effectControls'); });
+      await t.sleep(200);
+      const pick = (v) => t.eval(`(() => { const s = [...document.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.value === 'hq')); s.value = '${v}'; s.dispatchEvent(new Event('change')); return 1; })()`);
+      await pick('ai');
+      await t.until(`T.clips('audio')[0].afx.nr.mode === 'ai'`, 5000, 'Method did not switch to Standard');
+      await t.sleep(200); await pick('hq');
+      await t.until(`T.clips('audio')[0].afx.nr.mode === 'hq'`, 5000, 'Method did not switch to High quality');
     },
     'Noise Reduction ▸ Learned noise profile lowers steady noise in pauses and keeps the voice': async (t) => {
       await t.reset(); await noisySetup(t);

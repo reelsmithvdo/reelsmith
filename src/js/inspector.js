@@ -443,11 +443,11 @@
     const fx = a.afx || {};
     const head = (t) => RS.h('div', { class: 'ec-sub-head' }, t);
     if (fx.nr) {
-      const ai = fx.nr.mode === 'ai';
-      const method = RS.h('select', { title: 'AI removes steady and changing noise, also under the voice. Learned profile only removes the noise heard in the pauses.' },
-        RS.h('option', { value: 'ai' }, 'AI voice cleanup'), RS.h('option', { value: 'profile' }, 'Learned noise profile'));
-      method.value = ai ? 'ai' : 'profile';
-      method.addEventListener('change', () => { if (method.value === 'ai') RS.denoise.apply([RS.getClip(a.id)], 'ai'); else RS.denoise.relearn(a.id); });
+      const mode = fx.nr.mode === 'ai' || fx.nr.mode === 'hq' ? fx.nr.mode : 'profile', ai = mode !== 'profile';
+      const method = RS.h('select', { title: 'AI Standard: fast, works on any device. AI High quality: cleaner voice (best on hiss and loud noise), a one-time ~10 MB download, made for voice — music is treated as noise. Learned noise profile: only removes the noise heard in the pauses.' },
+        RS.h('option', { value: 'ai' }, 'AI voice cleanup — Standard'), RS.h('option', { value: 'hq' }, 'AI voice cleanup — High quality'), RS.h('option', { value: 'profile' }, 'Learned noise profile'));
+      method.value = mode;
+      method.addEventListener('change', () => { if (method.value === 'profile') RS.denoise.relearn(a.id); else RS.denoise.apply([RS.getClip(a.id)], method.value); });
       rows.push(head('Noise Reduction'),
         RS.h('div', { class: 'ec-row flex' }, RS.h('div', { class: 'sw-space' }), RS.h('label', null, 'Method'), method));
       if (ai) {

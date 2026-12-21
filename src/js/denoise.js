@@ -3,6 +3,9 @@
 // - 'ai' (default): RNNoise, a small speech noise-suppression neural network (~150 KB WebAssembly in
 //   src/vendor/rnnoise/, downloaded only the first time someone uses it; worklet 'rs-rnnoise' in worklets/gate.js).
 //   Removes steady and changing noise, also under the voice. Needs no learning.
+// - 'hq' (High quality, voice): DeepFilterNet 3 (official libDF engine + model, ~10 MB download in
+//   src/vendor/deepfilternet/, also fetched only when picked; worklet 'rs-dfn' in worklets/dfn.js). Cleaner than 'ai'
+//   on hiss and loud noise; made for voice (music is treated as noise); the voice comes out mono.
 // - 'profile' (projects made before AI mode have no mode and use this): spectral subtraction with a learned noise
 //   profile. Only helps when the pauses contain the noise; recordings whose pauses are (near) silent — phones and
 //   apps often gate them — have nothing to learn from, which is why AI is the default.
@@ -16,9 +19,47 @@
   const N = 1024, SR = 48000, B = N / 2 + 1, MAX_SECS = 120;
   D.DEFAULTS = { mode: 'ai', reduction: 30 }; // AI: the original mixed back at −30 dB
   D.PROFILE_DEFAULTS = { reduction: 15, sensitivity: 4 };
-  const isAi = (nr) => !!nr && nr.mode === 'ai';
+  const isAi = (nr) => !!nr && (nr.mode === 'ai' || nr.mode === 'hq');
+  const isHq = (nr) => !!nr && nr.mode === 'hq';
   // The worklet's delay in seconds at 48 kHz (the exporter renders at 48 kHz and starts sources this much earlier).
-  D.latency = (afx) => (afx && isAi(afx.nr) ? 960 : N) / SR;
+  D.latency = (afx) => (!afx || !afx.nr ? 0 : isHq(afx.nr) ? 1920 : isAi(afx.nr) ? 960 : N) / SR;
+
+  // ---------- High quality: DeepFilterNet 3 (engine + model), fetched on first use ----------
+  let hq = null, hqLoading = null;
+  const hqCtx = new WeakMap(); // audio context → Promise (its worklet module loaded)
+  const rebuild = () => {
+    if (RS.engine && RS.engine.pool) for (const ent of RS.engine.pool.values()) ent.afxKey = null;
+    if (RS.engine && RS.engine.invalidate) RS.engine.invalidate();
+  };
+  D.hqReady = () => !!hq;
+  D.loadHq = () => hqLoading || (hqLoading = (async () => {
+    const get = async (f) => {
+      const r = await fetch(RS.assetUrl('vendor/deepfilternet/' + f));
+      if (!r.ok) throw new Error('Could not download the high-quality model (' + r.status + ')');
+      return r.arrayBuffer();
+    };
+    const [bytes, model] = await Promise.all([get('df_bg.wasm'), get('DeepFilterNet3_onnx.tar.gz.bin')]);
+    hq = { wasm: await WebAssembly.compile(bytes), bytes, model };
+    rebuild();
+    return hq;
+  })().catch((err) => { hqLoading = null; throw err; }));
+  // The worklet module for High quality, once per audio context (playback or export).
+  D.prepareContext = (ctx) => {
+    let p = hqCtx.get(ctx);
+    if (!p) {
+      p = ctx.audioWorklet.addModule(RS.assetUrl('js/worklets/dfn.js'));
+      p.ready = false;
+      p.then(() => { p.ready = true; rebuild(); }, (err) => console.warn('high-quality noise reduction unavailable', err));
+      hqCtx.set(ctx, p);
+    }
+    return p;
+  };
+  // Engine chain key: Reduction changes in AI modes are sent to the running node instead of rebuilding the chain.
+  D.chainAfx = (afx) => (afx && isHq(afx.nr) ? Object.assign({}, afx, { nr: { mode: 'hq' } }) : afx);
+  D.update = (node, afx) => {
+    if (!node || !node.rsHq || !afx || !isHq(afx.nr)) return;
+    if (node.rsReduction !== afx.nr.reduction) { node.rsReduction = afx.nr.reduction; node.port.postMessage({ reduction: afx.nr.reduction }); }
+  };
 
   // ---------- the AI model (RNNoise WebAssembly), fetched on first use ----------
   let wasm = null, loading = null;
@@ -37,8 +78,13 @@
     return wasm;
   })().catch((err) => { loading = null; throw err; }));
   // Projects that use AI Noise Reduction need the model before playback/export (export awaits this).
-  D.needsModel = () => S.project.sequences.some((q) => q.clips.some((c) => c.afx && isAi(c.afx.nr)));
-  D.prepare = async () => { if (!wasm && D.needsModel()) await D.loadModel(); };
+  const uses = (f) => S.project.sequences.some((q) => q.clips.some((c) => c.afx && c.afx.nr && f(c.afx.nr)));
+  D.needsModel = () => uses((nr) => nr.mode === 'ai');
+  // Before an export renders: models loaded; with High quality, its worklet module in the export's context too.
+  D.prepare = async (ctx) => {
+    if (!wasm && D.needsModel()) await D.loadModel();
+    if (uses(isHq)) { if (!hq) await D.loadHq(); if (ctx) await D.prepareContext(ctx); }
+  };
 
   // Mono samples of the clip's source range (at most MAX_SECS) at 48 kHz.
   async function clipSamples(c) {
@@ -117,9 +163,10 @@
   D.apply = async (clips, mode = 'ai') => {
     clips = clips.filter((c) => c.type === 'audio');
     if (!clips.length) return RS.toast('Select an audio clip (or a video clip with sound)');
-    if (mode === 'ai') {
-      if (!wasm) RS.toast('Getting the noise remover ready (one-time ~150 KB download)…', 'info', 2500);
-      try { await D.loadModel(); } catch (err) { return RS.toast('Noise Reduction: ' + (err.message || err), 'error', 5000); }
+    if (mode === 'ai' || mode === 'hq') {
+      const hi = mode === 'hq';
+      if (hi ? !hq : !wasm) RS.toast(hi ? 'Downloading the high-quality voice model (one-time, about 10 MB)…' : 'Getting the noise remover ready (one-time ~150 KB download)…', 'info', hi ? 6000 : 2500);
+      try { await (hi ? D.loadHq() : D.loadModel()); } catch (err) { return RS.toast('Noise Reduction: ' + (err.message || err), 'error', 5000); }
       RS.commit('Apply Noise Reduction', () => {
         for (const x of clips) {
           const c = RS.getClip(x.id);
@@ -127,12 +174,12 @@
           c.fx = [...new Set([...(c.fx || []), 'nr'])];
           c.afx = c.afx || {};
           const old = c.afx.nr && isAi(c.afx.nr) ? c.afx.nr : {};
-          c.afx.nr = Object.assign({}, D.DEFAULTS, old, { mode: 'ai' });
+          c.afx.nr = Object.assign({}, D.DEFAULTS, old, { mode });
         }
       });
       RS.select(RS.withLinked([RS.getClip(clips[0].id)]).map((x) => x.id));
       RS.emit('show-tab', 'effectControls');
-      RS.toast('Noise Reduction on — still noisy? Raise Reduction in Effect Controls ▸ Audio', 'info', 3200);
+      RS.toast(hi ? 'High-quality Noise Reduction on' : 'Noise Reduction on — still noisy? Raise Reduction in Effect Controls ▸ Audio', 'info', 3200);
       return;
     }
     RS.toast('Learning the background noise…', 'info', 1800);
@@ -179,6 +226,17 @@
   // Worklet node for a clip (or null). Sits before the clip's gain so volume changes don't change the noise level.
   D.node = (ctx, afx, ok) => {
     if (!ok || !afx || !afx.nr) return null;
+    if (isHq(afx.nr)) {
+      if (!hq) { D.loadHq().catch((err) => console.warn('high-quality noise model unavailable', err)); return null; }
+      const p = D.prepareContext(ctx);
+      if (!p.ready) return null;
+      const make = (w) => new AudioWorkletNode(ctx, 'rs-dfn', { outputChannelCount: [2], processorOptions: { wasm: w, model: hq.model, reduction: afx.nr.reduction } });
+      let node;
+      try { node = make(hq.wasm); } catch { node = make(hq.bytes); } // a browser that can't pass a compiled module gets the bytes
+      node.rsHq = true; node.rsReduction = afx.nr.reduction;
+      node.port.onmessage = (e) => { if (e.data && e.data.error) console.warn('high-quality noise reduction:', e.data.error); };
+      return node;
+    }
     if (isAi(afx.nr)) {
       if (!wasm) { D.loadModel().catch((err) => console.warn('noise model unavailable', err)); return null; }
       return new AudioWorkletNode(ctx, 'rs-rnnoise', { outputChannelCount: [2], processorOptions: { wasm, reduction: afx.nr.reduction } });
