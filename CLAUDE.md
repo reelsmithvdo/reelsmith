@@ -35,7 +35,7 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
    (Desktop installers are dropped.)
 
 ## Status (last updated 2026-12-05) — read this to pick up where we left off
-- **2026-12-21 (local, not pushed yet) — AI Noise Reduction:** Reduce Background Noise now uses RNNoise (Xiph, ~150 KB
+- **2026-12-21 (live; live tests 138 passed, 0 failed) — AI Noise Reduction:** Reduce Background Noise now uses RNNoise (Xiph, ~150 KB
   WebAssembly in `src/vendor/rnnoise/`, fetched only on first use; worklet `rs-rnnoise` in `src/js/worklets/gate.js`,
   latency 960 samples, compensated in export). `afx.nr.mode` = 'ai' (default) | 'profile' (old learned-profile method,
   kept as Method ▸ Learned noise profile; old projects without a mode keep it). Why: recordings whose pauses are
