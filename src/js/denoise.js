@@ -1,5 +1,11 @@
 'use strict';
-// Noise Reduction (spectral subtraction, runs on the user's device — no AI, nothing uploaded).
+// Noise Reduction — runs on the user's device, nothing is uploaded. Two methods (afx.nr.mode):
+// - 'ai' (default): RNNoise, a small speech noise-suppression neural network (~150 KB WebAssembly in
+//   src/vendor/rnnoise/, downloaded only the first time someone uses it; worklet 'rs-rnnoise' in worklets/gate.js).
+//   Removes steady and changing noise, also under the voice. Needs no learning.
+// - 'profile' (projects made before AI mode have no mode and use this): spectral subtraction with a learned noise
+//   profile. Only helps when the pauses contain the noise; recordings whose pauses are (near) silent — phones and
+//   apps often gate them — have nothing to learn from, which is why AI is the default.
 // RS.denoise.learn(clip) measures the clip's background noise: it decodes the clip's source range, takes the
 // short-time spectrum (same FFT as the 'rs-denoise' worklet in worklets/gate.js) and averages the quietest
 // frames — the pauses, where only the noise is left. The profile is stored on the clip (afx.nr.profile, dB
@@ -8,8 +14,31 @@
   const S = RS.state;
   const D = RS.denoise = {};
   const N = 1024, SR = 48000, B = N / 2 + 1, MAX_SECS = 120;
-  D.LATENCY = N / SR; // the worklet's delay at 48 kHz (export renders at 48 kHz)
-  D.DEFAULTS = { reduction: 15, sensitivity: 4 };
+  D.DEFAULTS = { mode: 'ai', reduction: 30 }; // AI: the original mixed back at −30 dB
+  D.PROFILE_DEFAULTS = { reduction: 15, sensitivity: 4 };
+  const isAi = (nr) => !!nr && nr.mode === 'ai';
+  // The worklet's delay in seconds at 48 kHz (the exporter renders at 48 kHz and starts sources this much earlier).
+  D.latency = (afx) => (afx && isAi(afx.nr) ? 960 : N) / SR;
+
+  // ---------- the AI model (RNNoise WebAssembly), fetched on first use ----------
+  let wasm = null, loading = null;
+  const simd = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } };
+  D.modelReady = () => !!wasm;
+  D.loadModel = () => loading || (loading = (async () => {
+    const url = RS.assetUrl(simd() ? 'vendor/rnnoise/rnnoise_simd.wasm' : 'vendor/rnnoise/rnnoise.wasm');
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Could not download the noise model (' + r.status + ')');
+    const bytes = await r.arrayBuffer();
+    if (!WebAssembly.validate(bytes)) throw new Error('The noise model did not download correctly');
+    wasm = bytes;
+    // playback chains built without the model (it was still downloading) are rebuilt now
+    if (RS.engine && RS.engine.pool) for (const ent of RS.engine.pool.values()) ent.afxKey = null;
+    if (RS.engine && RS.engine.invalidate) RS.engine.invalidate();
+    return wasm;
+  })().catch((err) => { loading = null; throw err; }));
+  // Projects that use AI Noise Reduction need the model before playback/export (export awaits this).
+  D.needsModel = () => S.project.sequences.some((q) => q.clips.some((c) => c.afx && isAi(c.afx.nr)));
+  D.prepare = async () => { if (!wasm && D.needsModel()) await D.loadModel(); };
 
   // Mono samples of the clip's source range (at most MAX_SECS) at 48 kHz.
   async function clipSamples(c) {
@@ -85,9 +114,27 @@
   };
 
   // Learn each clip's noise, then turn on Noise Reduction (one undo step).
-  D.apply = async (clips) => {
+  D.apply = async (clips, mode = 'ai') => {
     clips = clips.filter((c) => c.type === 'audio');
     if (!clips.length) return RS.toast('Select an audio clip (or a video clip with sound)');
+    if (mode === 'ai') {
+      if (!wasm) RS.toast('Getting the noise remover ready (one-time ~150 KB download)…', 'info', 2500);
+      try { await D.loadModel(); } catch (err) { return RS.toast('Noise Reduction: ' + (err.message || err), 'error', 5000); }
+      RS.commit('Apply Noise Reduction', () => {
+        for (const x of clips) {
+          const c = RS.getClip(x.id);
+          if (!c) continue;
+          c.fx = [...new Set([...(c.fx || []), 'nr'])];
+          c.afx = c.afx || {};
+          const old = c.afx.nr && isAi(c.afx.nr) ? c.afx.nr : {};
+          c.afx.nr = Object.assign({}, D.DEFAULTS, old, { mode: 'ai' });
+        }
+      });
+      RS.select(RS.withLinked([RS.getClip(clips[0].id)]).map((x) => x.id));
+      RS.emit('show-tab', 'effectControls');
+      RS.toast('Noise Reduction on — less noise? raise Reduction in Effect Controls ▸ Audio', 'info', 3200);
+      return;
+    }
     RS.toast('Learning the background noise…', 'info', 1800);
     const learned = new Map();
     for (const c of clips) {
@@ -101,7 +148,8 @@
         if (!c) continue;
         c.fx = [...new Set([...(c.fx || []), 'nr'])];
         c.afx = c.afx || {};
-        c.afx.nr = Object.assign({}, D.DEFAULTS, c.afx.nr || {}, p);
+        const old = c.afx.nr && !isAi(c.afx.nr) ? c.afx.nr : {};
+        c.afx.nr = Object.assign({}, D.PROFILE_DEFAULTS, old, p, { mode: 'profile' });
       }
     });
     RS.select(RS.withLinked([RS.getClip([...learned.keys()][0])]).map((x) => x.id));
@@ -119,18 +167,27 @@
     RS.toast('Learning the background noise…', 'info', 1800);
     try {
       const p = await D.learn(c);
-      RS.commit('Learn Noise', () => { const x = RS.getClip(clipId); if (x && x.afx && x.afx.nr) Object.assign(x.afx.nr, p); });
+      RS.commit('Learn Noise', () => {
+        const x = RS.getClip(clipId);
+        if (!x || !x.afx || !x.afx.nr) return;
+        x.afx.nr = Object.assign({}, D.PROFILE_DEFAULTS, isAi(x.afx.nr) ? {} : x.afx.nr, p, { mode: 'profile' });
+      });
       RS.toast('Noise profile updated');
     } catch (err) { RS.toast('Noise Reduction: ' + (err.message || err), 'error', 4000); }
   };
 
   // Worklet node for a clip (or null). Sits before the clip's gain so volume changes don't change the noise level.
   D.node = (ctx, afx, ok) => {
-    if (!ok || !afx || !afx.nr || !afx.nr.profile) return null;
+    if (!ok || !afx || !afx.nr) return null;
+    if (isAi(afx.nr)) {
+      if (!wasm) { D.loadModel().catch((err) => console.warn('noise model unavailable', err)); return null; }
+      return new AudioWorkletNode(ctx, 'rs-rnnoise', { outputChannelCount: [2], processorOptions: { wasm, reduction: afx.nr.reduction } });
+    }
+    if (!afx.nr.profile) return null;
     return new AudioWorkletNode(ctx, 'rs-denoise', {
       outputChannelCount: [2],
       processorOptions: { profile: afx.nr.profile, profileRate: afx.nr.profileRate || SR, reduction: afx.nr.reduction, sensitivity: afx.nr.sensitivity },
     });
   };
-  D.used = () => S.project.sequences.some((q) => q.clips.some((c) => c.afx && c.afx.nr && c.afx.nr.profile));
+  D.used = () => S.project.sequences.some((q) => q.clips.some((c) => c.afx && c.afx.nr && (isAi(c.afx.nr) || c.afx.nr.profile)));
 })(window.RS);

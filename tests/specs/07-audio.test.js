@@ -29,28 +29,100 @@ const pauseVoice = (t) => t.page(async () => {
   return { pause: r(0.7, 0.9), voice: r(0.1, 0.5) };
 });
 
+// Real speech (tests/fixtures/speech.m4a, first 6 s) + pink noise (like room, fan or traffic noise) at ~10 dB SNR, the speech alone and the noise
+// alone, as WAV files in window.__sp; mixOf() places one on A1 (optionally with AI Noise Reduction) and keeps its
+// 16 kHz mix in window.__mix[key].
+const speechSetup = (t) => t.page(async () => {
+  if (window.__sp && window.__sp.v === 2) return;
+  const f = await T.fixture('speech.m4a');
+  const buf = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await f.arrayBuffer());
+  const sr = 48000, n = Math.min(buf.length, sr * 6), clean = new Float32Array(n);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < n; i++) clean[i] += d[i] / buf.numberOfChannels; }
+  let e = 0; for (let i = 0; i < n; i++) e += clean[i] * clean[i];
+  let seed = 11, b0 = 0, b1 = 0, b2 = 0; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * 2 - 1;
+  const noise = Float32Array.from({ length: n }, () => { const w = rnd(); b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; return b0 + b1 + b2 + w * 0.1848; });
+  let q = 0; for (let i = 0; i < n; i++) q += noise[i] * noise[i];
+  const g = Math.sqrt(e / n) / 3 / Math.sqrt(q / n); // noise RMS = speech RMS / 3
+  for (let i = 0; i < n; i++) noise[i] *= g;
+  const noisy = clean.map((v, i) => v + noise[i]);
+  const wav = (x, name) => {
+    const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b);
+    const s = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    s(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, x.length * 2, true);
+    for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+    return new File([b], name, { type: 'audio/wav' });
+  };
+  window.__sp = { clean: wav(clean, 'clean.wav'), noisy: wav(noisy, 'noisy.wav'), noise: wav(noise, 'noise.wav'), secs: n / sr, v: 2 };
+  window.__mix = {};
+});
+const mixOf = async (t, which, ai) => {
+  await t.reset();
+  await t.page(async (which, ai) => {
+    const [m] = await T.import(window.__sp[which]);
+    T.place(m.id, 'A1', 0);
+    if (ai) await RS.denoise.apply(T.clips('audio'));
+    window.__mix[which + (ai ? '+ai' : '')] = await RS.fastExport.renderMix(0.3, window.__sp.secs - 0.3);
+  }, which, ai);
+};
+// Compare two mixes from window.__mix: RMS of each, of their difference, and their correlation at lag 0.
+const cmp = (t, a, b) => t.page((a, b) => {
+  const x = window.__mix[a], y = window.__mix[b], n = Math.min(x.length, y.length);
+  let xx = 0, yy = 0, xy = 0, dd = 0;
+  for (let i = 0; i < n; i++) { xx += x[i] * x[i]; yy += y[i] * y[i]; xy += x[i] * y[i]; dd += (x[i] - y[i]) ** 2; }
+  return { a: Math.sqrt(xx / n), b: Math.sqrt(yy / n), diff: Math.sqrt(dd / n), corr: xy / Math.sqrt(xx * yy || 1) };
+}, a, b);
+
 module.exports = {
   name: 'Audio',
   tests: {
-    'Reduce Background Noise (right-click) lowers noise and keeps the voice': async (t) => {
-      await t.reset(); await noisySetup(t);
-      const before = await pauseVoice(t);
+    'Reduce Background Noise (right-click) turns on AI Noise Reduction: cleaner voice, in sync': async (t) => {
+      await speechSetup(t);
+      await mixOf(t, 'clean'); await mixOf(t, 'noisy');
+      await t.reset();
+      await t.page(async () => { const [m] = await T.import(window.__sp.noisy); T.place(m.id, 'A1', 0); });
       if (t.isTouch) await t.longPress('.tl-clip.type-audio'); else await t.rightClick('.tl-clip.type-audio');
       const i = await t.eval(`[...document.querySelectorAll('.ctx-item')].findIndex((e) => /Reduce Background Noise/.test(e.textContent))`);
       t.ok(i >= 0, 'menu item missing');
       await t.click('.ctx-item', { mouse: !t.isTouch, index: i });
-      await t.until(`T.clips('audio')[0].afx && T.clips('audio')[0].afx.nr && T.clips('audio')[0].afx.nr.profile`, 15000, 'noise profile not learned');
+      await t.until(`T.clips('audio')[0].afx && T.clips('audio')[0].afx.nr && T.clips('audio')[0].afx.nr.mode === 'ai'`, 15000, 'AI Noise Reduction not applied');
+      await t.page(async () => { window.__mix['noisy+ai'] = await RS.fastExport.renderMix(0.3, window.__sp.secs - 0.3); });
+      const before = await cmp(t, 'noisy', 'clean'), after = await cmp(t, 'noisy+ai', 'clean');
+      // the error against the clean speech must drop a lot (it can't if the output were shifted in time)
+      t.lt(after.diff, before.diff * 0.75, `noise not reduced enough: error ${before.diff.toFixed(4)} → ${after.diff.toFixed(4)}`);
+      t.gt(after.corr, 0.9, `cleaned sound doesn't match the speech (corr ${after.corr.toFixed(3)})`);
+      // Effect Controls: Method = AI, Reduction slider; undo removes it
+      t.ok(await t.eval(`[...document.querySelectorAll('.ec-sub-head')].some((e) => e.textContent === 'Noise Reduction')`), 'no Noise Reduction controls');
+      t.ok(await t.eval(`[...document.querySelectorAll('select')].some((s) => s.value === 'ai' && /AI voice cleanup/.test(s.textContent))`), 'no Method select set to AI');
+      await t.page(() => RS.cmd('undo'));
+      t.ok(!(await t.eval(`!!(T.clips('audio')[0].afx && T.clips('audio')[0].afx.nr)`)), 'undo did not remove Noise Reduction');
+    },
+    'AI Noise Reduction removes noise alone and keeps clean speech (in sync)': async (t) => {
+      await speechSetup(t);
+      await mixOf(t, 'clean'); await mixOf(t, 'clean', true); await mixOf(t, 'noise'); await mixOf(t, 'noise', true);
+      const sp = await cmp(t, 'clean+ai', 'clean'), nz = await cmp(t, 'noise+ai', 'noise');
+      t.gt(sp.corr, 0.95, `speech changed too much (corr ${sp.corr.toFixed(3)})`);
+      t.near(sp.a / sp.b, 1, 0.25, 'speech level changed');
+      t.lt(nz.a, nz.b / 4, `noise alone not removed (≥ 12 dB): ${nz.b.toFixed(4)} → ${nz.a.toFixed(4)}`);
+      // Reduction 0 dB = the original sound again
+      await t.page(async () => {
+        RS.commit('r', () => { RS.getClip(T.clips('audio')[0].id).afx.nr.reduction = 0; });
+        window.__mix['noise+ai0'] = await RS.fastExport.renderMix(0.3, window.__sp.secs - 0.3);
+      });
+      const z = await cmp(t, 'noise+ai0', 'noise');
+      t.gt(z.corr, 0.99, `Reduction 0 dB should give back the original (corr ${z.corr.toFixed(3)})`);
+    },
+    'Noise Reduction ▸ Learned noise profile lowers steady noise in pauses and keeps the voice': async (t) => {
+      await t.reset(); await noisySetup(t);
+      const before = await pauseVoice(t);
+      await t.page(async () => { await RS.denoise.apply(T.clips('audio'), 'profile'); });
+      t.ok(await t.eval(`T.clips('audio')[0].afx.nr.mode === 'profile' && !!T.clips('audio')[0].afx.nr.profile`), 'noise profile not learned');
       const after = await pauseVoice(t);
       t.lt(after.pause, before.pause / 4, `noise in pauses not reduced enough: ${before.pause.toFixed(4)} → ${after.pause.toFixed(4)}`);
       t.near(after.voice / before.voice, 1, 0.2, 'voice level changed');
-      // Effect Controls shows the controls; higher Reduction removes more
-      t.ok(await t.eval(`[...document.querySelectorAll('.ec-sub-head')].some((e) => e.textContent === 'Noise Reduction')`), 'no Noise Reduction controls');
       await t.page(() => RS.commit('r', () => { RS.getClip(T.clips('audio')[0].id).afx.nr.reduction = 30; }));
       const more = await pauseVoice(t);
       t.lt(more.pause, after.pause * 0.8, 'Reduction 30 dB should remove more than 15 dB');
-      // removing the effect restores the original
-      await t.page(() => RS.cmd('undo')); await t.page(() => RS.cmd('undo'));
-      t.ok(!(await t.eval(`!!(T.clips('audio')[0].afx && T.clips('audio')[0].afx.nr)`)), 'undo did not remove Noise Reduction');
     },
     'Noise Reduction does not shift audio in time (export latency compensated)': async (t) => {
       await t.reset(); await noisySetup(t);
@@ -61,7 +133,7 @@ module.exports = {
         return -1;
       });
       const a = await onset();
-      await t.page(async () => { await RS.denoise.apply(T.clips('audio')); });
+      await t.page(async () => { await RS.denoise.apply(T.clips('audio'), 'profile'); });
       const b = await onset();
       t.near(b, a, 0.004, 'voice onset moved');
     },

@@ -91,6 +91,7 @@
   }
 
   async function renderRaw(a, b) {
+    if (RS.denoise) await RS.denoise.prepare(); // AI Noise Reduction: its model must be loaded before rendering
     const sr = 48000;
     const len = Math.max(1, Math.round((b - a) * sr));
     const oc = new OfflineAudioContext(2, len, sr);
@@ -121,7 +122,7 @@
       const nr = RS.denoise ? RS.denoise.node(oc, r.c.afx, gateOk) : null;
       const input = nr || gain;
       if (nr) nr.connect(gain);
-      const lead = nr ? RS.denoise.LATENCY : 0; // play the source this much earlier to cancel the worklet's delay
+      const lead = nr ? RS.denoise.latency(r.c.afx) : 0; // play the source this much earlier to cancel the worklet's delay
       const fx = E().buildAfx(oc, r.c.afx, gateOk);
       const panner = oc.createStereoPanner();
       if (fx.length) { gain.connect(fx[0]); fx[fx.length - 1].connect(panner); } else gain.connect(panner);

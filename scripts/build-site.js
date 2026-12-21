@@ -283,7 +283,7 @@ Key facts:
 - Price: free (paid for by ads on the website pages, never inside the editor).
 - Privacy: media files stay on the user's computer; nothing is uploaded to a server.
 - Features: multi-track timeline, titles and animated text, transitions, effects, color correction, keyframes, masks, audio tools (background noise reduction, auto ducking, noise gate, de-hum, sound effects), automatic captions (Whisper speech-to-text running locally), export to MP4, WebM, GIF, M4A and WAV.
-- No AI features apart from local speech-to-text for captions.
+- No AI features apart from local speech-to-text for captions and a small on-device noise-removal model (RNNoise) for Noise Reduction.
 - Made by Algo Matryx (https://algomatryx.com/). Contact: reelsmith.vdo@gmail.com, ${ORIGIN}/contact/
 
 ## Main pages

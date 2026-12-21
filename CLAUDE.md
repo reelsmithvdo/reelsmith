@@ -10,7 +10,8 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
   original product: own design and code, never copied from Adobe or any other editor.
 - **Your files never leave your computer**: editing, captions and export run in the browser. This is a
   core selling point — never add uploads of user media.
-- **No AI features**, except local Whisper speech-to-text for auto captions (runs on the user's device).
+- **No AI features**, except local Whisper speech-to-text for auto captions and the RNNoise model for Noise Reduction
+  (owner's request 2026-12-21) — both run on the user's device and download only when used.
 - **Website only (owner's instruction, 2026-11-09): no more work on the desktop app.** Don't test,
   change or plan desktop (Electron) features. The desktop code stays in the repo (and in the `desktop`
   branch / `desktop-v1.0` tag) only as a backup. Phone apps: not planned. The editor is responsive (desktop browsers, iPad,
@@ -34,6 +35,14 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
    (Desktop installers are dropped.)
 
 ## Status (last updated 2026-12-05) — read this to pick up where we left off
+- **2026-12-21 (local, not pushed yet) — AI Noise Reduction:** Reduce Background Noise now uses RNNoise (Xiph, ~150 KB
+  WebAssembly in `src/vendor/rnnoise/`, fetched only on first use; worklet `rs-rnnoise` in `src/js/worklets/gate.js`,
+  latency 960 samples, compensated in export). `afx.nr.mode` = 'ai' (default) | 'profile' (old learned-profile method,
+  kept as Method ▸ Learned noise profile; old projects without a mode keep it). Why: recordings whose pauses are
+  near-silent (phone/app gating, e.g. the owner's CrPC clip) gave the profile method nothing to learn. Editor CSP got
+  `'wasm-unsafe-eval'`. RNNoise removes room/fan/traffic (pink/brown) noise 40+ dB; barely touches flat white hiss and
+  hum (use DeHum).
+
 Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-12-05: 393 passed, 0 failed;
 `npm test -- --live --mode=web` 2026-12-05: 136 passed, 0 failed).
 - **2026-12-05 — content moved fully into D1 (owner's decision, "like Algo Matryx"):** GitHub has only code. Blog,
@@ -158,7 +167,7 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
 | Google Analytics 4 | Account "Reelsmith", property "reelsmithapp.com" (Bangladesh time, USD), web stream "Reelsmith website", **Measurement ID `G-9Y1ME99DZ9`** (Google tag GTM-N8M82SLF). Loaded by `src/consent.js` only after Analytics consent and only on reelsmithapp.com. Optional data sharing with Google turned off (only Technical support on). |
 | Bing Webmaster Tools | site added 2026-11-09 |
 | Brand images | `src/assets/brand/` (YouTube banner, Facebook cover, logos, profile picture, favicons) |
-| Google Search Console | Domain property `sc-domain:reelsmithapp.com`; service account `reelsmith-seo@reel-smith.iam.gserviceaccount.com` (key stays in ~/Downloads — **never commit it**) |
+| Google Search Console | Domain property `sc-domain:reelsmithapp.com`; service account `reelsmith-seo@reel-smith.iam.gserviceaccount.com` (key file `admin/reel-smith-50018e9a399e.json`, gitignored — **never commit it**; `GOOGLE_KEY_FILE` in `admin/.env.local` points to it) |
 
 ## How the code is organised
 - `src/` — the editor **and** the website (Cloudflare serves this folder as-is). Same files run in the
@@ -221,7 +230,7 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   does the follow-ups: Google sitemap + IndexNow (≥3 min later, `settings.site.sitemapPending`) and the Facebook share.
   Settings ▸ "Check & notify now" runs them by hand.
 - SEO panel: Yoast-style checks in `admin/lib/seo-analysis.js` (from the Algo Matryx admin), score in `lib/score.js`.
-- Google data: Search Console works; GA4 needs the Analytics **Data** API enabled + the service account as Viewer.
+- Google data: Search Console and GA4 (property `GA_PROPERTY_ID` in .env.local) both work with the service-account key `admin/reel-smith-50018e9a399e.json` (gitignored). Scripts can query them with `node --env-file=.env.local …` from `admin/`.
 - **Online hosting (free, Cloudflare — the equivalent of Algo Matryx on Vercel):** Worker `reelsmith-admin`
   (Next.js via OpenNext, `admin/wrangler.jsonc`, ~1.6 MB gzip < 3 MB free limit), deployed by Workers Builds
   from this repo (root dir `admin`, build `npx opennextjs-cloudflare build`, deploy `npx opennextjs-cloudflare deploy`).

@@ -6,6 +6,7 @@ vendor/whisper/
 dist/
 # Google service-account keys must never be committed
 reel-smith-*.json
+admin/reel-smith-50018e9a399e.json
 *service-account*.json
 .wrangler/
 

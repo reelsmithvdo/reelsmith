@@ -173,3 +173,77 @@ class RsDenoise extends AudioWorkletProcessor {
 }
 RsDenoise.N = 1024;
 registerProcessor('rs-denoise', RsDenoise);
+
+// AI noise reduction: RNNoise (Xiph; a small recurrent neural network trained on speech and many kinds of noise),
+// compiled to WebAssembly (src/vendor/rnnoise/, BSD licence). The page downloads the .wasm only when someone uses
+// Noise Reduction and passes its bytes in processorOptions.wasm; it is compiled once per audio context. Unlike the
+// learned-profile filter above it also removes noise under the voice and noise that changes. RNNoise works on
+// 480-sample frames and returns each frame one frame late, so the output is delayed by exactly
+// RsRnnoise.LATENCY = 960 samples (480 of buffering + 480 inside RNNoise); the exporter starts sources that much
+// earlier. The original is mixed back at −reduction dB (40 dB or more = only the cleaned sound).
+let rsRnnModule = null;
+class RsRnnoise extends AudioWorkletProcessor {
+  constructor(opts) {
+    super();
+    const o = (opts && opts.processorOptions) || {};
+    const r = o.reduction ?? 30;
+    this.mix = r >= 40 ? 0 : Math.pow(10, -r / 20);
+    const F = this.F = 480, R = this.R = 1920; // ring: a multiple of 128 and 480, ≥ LATENCY + F
+    this.x = [new Float32Array(R), new Float32Array(R)];
+    this.y = [new Float32Array(R), new Float32Array(R)];
+    this.pos = 0; this.cnt = 0; this.ok = false;
+    try {
+      if (!rsRnnModule) rsRnnModule = new WebAssembly.Module(o.wasm);
+      let mem = null;
+      const inst = new WebAssembly.Instance(rsRnnModule, { env: {
+        emscripten_memcpy_big: (d, s, n) => { new Uint8Array(mem.buffer).copyWithin(d, s, s + n); },
+        emscripten_resize_heap: (size) => {
+          const need = (size >>> 0) - mem.buffer.byteLength;
+          try { if (need > 0) mem.grow(Math.ceil(need / 65536)); return 1; } catch { return 0; }
+        },
+        __assert_fail: () => { throw new Error('rnnoise: assertion failed'); },
+      } });
+      const e = this.e = inst.exports;
+      mem = this.mem = e.memory;
+      if (e.emscripten_stack_init) e.emscripten_stack_init();
+      if (e.__wasm_call_ctors) e.__wasm_call_ctors();
+      if (e.rnnoise_get_frame_size() !== F) throw new Error('unexpected RNNoise frame size');
+      this.st = [e.rnnoise_create(0), e.rnnoise_create(0)];
+      this.inP = e.malloc(F * 4); this.outP = e.malloc(F * 4);
+      this.ok = !!(this.st[0] && this.st[1] && this.inP && this.outP);
+    } catch (err) {
+      this.ok = false; // pass the sound through (with the same delay) rather than going silent
+      this.port.postMessage({ error: String((err && err.message) || err) });
+    }
+  }
+  frame(start, nch) {
+    const F = this.F;
+    for (let ch = 0; ch < nch; ch++) {
+      const x = this.x[ch], y = this.y[ch];
+      if (!this.ok) { for (let j = 0; j < F; j++) y[start + j] = x[(start - F + j + this.R) % this.R]; continue; } // same delay as RNNoise
+      const heap = new Float32Array(this.mem.buffer); // a fresh view: the memory may have grown
+      const ip = this.inP >> 2, op = this.outP >> 2;
+      for (let j = 0; j < F; j++) heap[ip + j] = x[start + j] * 32768; // RNNoise expects 16-bit sample values
+      this.e.rnnoise_process_frame(this.st[ch], this.outP, this.inP);
+      for (let j = 0; j < F; j++) y[start + j] = heap[op + j] / 32768;
+    }
+  }
+  process(inputs, outputs) {
+    const input = inputs[0], output = outputs[0];
+    const n = output[0].length, F = this.F, R = this.R, m = this.mix, w = 1 - m;
+    const nch = input && input.length > 1 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const p = this.pos;
+      for (let ch = 0; ch < 2; ch++) this.x[ch][p] = input && input.length ? (input[ch] || input[0])[i] : 0;
+      this.pos = (p + 1) % R;
+      if (++this.cnt === F) { this.cnt = 0; this.frame(this.pos === 0 ? R - F : this.pos - F, nch); }
+      // y[q] holds the cleaned x[q − 480]; output now = cleaned x[p − 960] (+ the original, delayed the same)
+      const q = (p - F + R) % R, d = (p - 2 * F + R) % R;
+      if (nch === 1) { const v = (this.y[0][q] * w + this.x[0][d] * m) * Math.SQRT1_2; for (let ch = 0; ch < output.length; ch++) output[ch][i] = v; }
+      else for (let ch = 0; ch < output.length; ch++) output[ch][i] = this.y[ch & 1][q] * w + this.x[ch & 1][d] * m;
+    }
+    return true;
+  }
+}
+RsRnnoise.LATENCY = 960;
+registerProcessor('rs-rnnoise', RsRnnoise);

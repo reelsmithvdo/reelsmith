@@ -443,11 +443,22 @@
     const fx = a.afx || {};
     const head = (t) => RS.h('div', { class: 'ec-sub-head' }, t);
     if (fx.nr) {
+      const ai = fx.nr.mode === 'ai';
+      const method = RS.h('select', { title: 'AI removes steady and changing noise, also under the voice. Learned profile only removes the noise heard in the pauses.' },
+        RS.h('option', { value: 'ai' }, 'AI voice cleanup'), RS.h('option', { value: 'profile' }, 'Learned noise profile'));
+      method.value = ai ? 'ai' : 'profile';
+      method.addEventListener('change', () => { if (method.value === 'ai') RS.denoise.apply([RS.getClip(a.id)], 'ai'); else RS.denoise.relearn(a.id); });
       rows.push(head('Noise Reduction'),
-        objRow('Reduction', () => A('nr')().reduction, (v) => { A('nr')().reduction = v; }, 0, 40, 0.5, 'dB', 15),
-        objRow('Sensitivity', () => A('nr')().sensitivity, (v) => { A('nr')().sensitivity = v; }, 1, 10, 0.5, '', 4),
-        RS.h('div', { class: 'ec-row flex' }, RS.h('div', { class: 'sw-space' }), RS.h('label', null, fx.nr.profile ? 'Noise profile learned' : 'No noise profile yet'),
-          RS.h('button', { class: 'btn small', title: 'Measure the background noise of this clip again (after trimming it, for example)', onclick: () => RS.denoise.relearn(a.id) }, 'Learn Noise Again')));
+        RS.h('div', { class: 'ec-row flex' }, RS.h('div', { class: 'sw-space' }), RS.h('label', null, 'Method'), method));
+      if (ai) {
+        // how far the original sound stays below the cleaned one (40 dB = only the cleaned sound)
+        rows.push(objRow('Reduction', () => A('nr')().reduction, (v) => { A('nr')().reduction = v; }, 0, 40, 0.5, 'dB', 30));
+      } else {
+        rows.push(objRow('Reduction', () => A('nr')().reduction, (v) => { A('nr')().reduction = v; }, 0, 40, 0.5, 'dB', 15),
+          objRow('Sensitivity', () => A('nr')().sensitivity, (v) => { A('nr')().sensitivity = v; }, 1, 10, 0.5, '', 4),
+          RS.h('div', { class: 'ec-row flex' }, RS.h('div', { class: 'sw-space' }), RS.h('label', null, fx.nr.profile ? 'Noise profile learned' : 'No noise profile yet'),
+            RS.h('button', { class: 'btn small', title: 'Measure the background noise of this clip again (after trimming it, for example)', onclick: () => RS.denoise.relearn(a.id) }, 'Learn Noise Again')));
+      }
     }
     if (fx.eq) rows.push(head('Parametric EQ'),
       objRow('Low (200 Hz)', () => A('eq')().low, (v) => { A('eq')().low = v; }, -18, 18, 0.5, 'dB', 0),
@@ -742,7 +753,7 @@
   }
 
   let structKey = '';
-  const keyOf = (c) => c ? c.type + '|' + (c.masks || []).map((m) => m.id).join(',') + '|' + !!c.lumetri + '|' + (c.fx || []).join(',') : '';
+  const keyOf = (c) => c ? c.type + '|' + (c.masks || []).map((m) => m.id).join(',') + '|' + !!c.lumetri + '|' + (c.fx || []).join(',') + '|' + RS.linked(c).map((x) => (x.afx && x.afx.nr ? x.afx.nr.mode || 'profile' : '')).join(',') : '';
   I.refresh = () => {
     if (S.selTransition) { for (const b of bindings) { try { b.read(); } catch (err) { console.warn(err); } } return; }
     if (!currentId) return;
