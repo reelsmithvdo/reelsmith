@@ -132,7 +132,7 @@
       });
       RS.select(RS.withLinked([RS.getClip(clips[0].id)]).map((x) => x.id));
       RS.emit('show-tab', 'effectControls');
-      RS.toast('Noise Reduction on — less noise? raise Reduction in Effect Controls ▸ Audio', 'info', 3200);
+      RS.toast('Noise Reduction on — still noisy? Raise Reduction in Effect Controls ▸ Audio', 'info', 3200);
       return;
     }
     RS.toast('Learning the background noise…', 'info', 1800);
