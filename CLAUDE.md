@@ -34,7 +34,7 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
 3. Later, maybe: more tutorials and languages (Photopea has 67 translated homepages, `/l/<lang>/` + hreflang).
    (Desktop installers are dropped.)
 
-## Status (last updated 2026-12-05) — read this to pick up where we left off
+## Status (last updated 2026-12-22) — read this to pick up where we left off
 - **2026-12-21 — AI Noise Reduction ("Clean Up Audio"):** right-click / Clip menu item renamed from "Reduce Background
   Noise" to **Clean Up Audio** (owner's wish); the effect is still "Noise Reduction". `afx.nr.mode`:
   'ai' = Standard (default): RNNoise (Xiph, ~150 KB WebAssembly in `src/vendor/rnnoise/`; worklet `rs-rnnoise` in
@@ -48,8 +48,8 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
   touches flat white hiss and hum (use DeHum); DeepFilterNet removes ~18 dB between words on the CrPC clip and lowers
   its roomy voice ~4 dB. AI methods treat music as noise — voice only. Blog post "remove background noise" rewritten.
 
-Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-12-05: 393 passed, 0 failed;
-`npm test -- --live --mode=web` 2026-12-05: 136 passed, 0 failed).
+Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-12-21: 402 passed, 0 failed;
+`npm test -- --live --mode=web` 2026-12-21: 139 passed, 0 failed).
 - **2026-12-05 — content moved fully into D1 (owner's decision, "like Algo Matryx"):** GitHub has only code. Blog,
   tutorials, sitemap, llms.txt, search index and all post images are served by the website Worker from D1 (see
   "Blog admin ▸ Content in D1"). The 33 post screenshots were moved into D1 as optimised WebP (+ 400–1280 px versions,
@@ -59,7 +59,7 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   owner) — no wrangler needed. The admin's old `GITHUB_TOKEN` secret is unused (owner may delete it).
 - **2026-12-05 — Noise Reduction (editor):** spectral noise reduction that learns the clip's noise from its quiet
   moments (`src/js/denoise.js` + worklet `rs-denoise` in `src/js/worklets/gate.js`); right-click / Clip ▸ **Reduce
-  Background Noise**, Effects ▸ Audio Effects ▸ Noise Reduction (Reduction dB, Sensitivity, Learn Noise Again). Runs
+  Background Noise** (now "Clean Up Audio"; this method is now Method ▸ "Learned noise profile"), Effects ▸ Audio Effects ▸ Noise Reduction (Reduction dB, Sensitivity, Learn Noise Again). Runs
   before the clip's gain; in playback, every export (also Export Audio, captions); the exporter compensates its 1024-sample
   delay and pre-rolls each 10 s segment. Task guide `/?tool=denoise` (no tool page yet). Blog post "remove background
   noise" (live 2026-12-04) rewritten around it. Mono clips through it: output at −3 dB per side (matches the panner).
