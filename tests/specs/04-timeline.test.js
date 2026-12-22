@@ -117,6 +117,35 @@ module.exports = {
       await t.page(() => { const v = T.clips('video')[0]; T.select(v.id); RS.cmd('reverseClip'); });
       t.ok(await t.eval(`!!T.clips('video').find((c) => c.start === 0).reverse`), 'reverse flag not set');
     },
+    // Bug 2026-12-22: a reversed clip is shown by seeking every frame; while a seek ran the video element had no
+    // picture (readyState 1) and the Program monitor drew black — most of the time on a real 2 s-GOP phone clip.
+    // Small test clips seek too fast to catch that, so the test also holds the element in the middle of a seek.
+    'a reversed clip shows its picture while it plays (no black frames)': async (t) => {
+      await t.reset();
+      await t.page(async () => {
+        const [m] = await T.import(await T.video({ name: 'R.mp4', w: 720, h: 1280, secs: 6, hue: 40 }));
+        T.place(m.id, 'V1', 0);
+        T.select(...T.clips().map((x) => x.id)); RS.cmd('reverseClip');
+        if (!T.clips('video')[0].reverse) throw new Error('clip not reversed');
+        await T.frameAt(0);
+      });
+      await t.eval(`document.querySelector('.tl-scroller').focus(); 0`);
+      if (t.isTouch) await t.eval(`RS.engine.toggle(); 0`); else await t.key('Space');
+      const r = await t.page(async () => {
+        let black = 0, n = 0;
+        for (let i = 0; i < 45; i++) { await new Promise((res) => requestAnimationFrame(res)); n++; if (T.stats().lum < 12) black++; }
+        const playing = RS.state.playing;
+        // now a seek that has not finished yet
+        const el = [...RS.engine.pool.values()].find((e) => e.el.tagName === 'VIDEO').el;
+        Object.defineProperty(el, 'readyState', { configurable: true, get: () => 1 });
+        for (let i = 0; i < 20; i++) { await new Promise((res) => requestAnimationFrame(res)); n++; if (T.stats().lum < 12) black++; }
+        delete el.readyState;
+        return { black, n, playing };
+      });
+      await t.eval(`RS.state.playing && RS.engine.toggle(); 0`);
+      t.ok(r.playing, 'playback did not start');
+      t.eq(r.black, 0, `${r.black} of ${r.n} monitor frames were black`);
+    },
     'add and remove tracks': async (t) => {
       await t.reset();
       const n = await t.eval(`RS.tracksOf('video').length`);

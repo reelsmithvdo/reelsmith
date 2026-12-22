@@ -246,7 +246,17 @@
         ent.node.connect(ent.gain);
         ent.afxKey = null;
       }
-      el.addEventListener('seeked', () => { E.needs = true; });
+      el.addEventListener('seeked', () => {
+        E.needs = true;
+        // Keep the frame: while the next seek runs the element has no picture (readyState 1), and
+        // reversed clips / holds / scrubbing seek on every frame — without this the monitor goes black.
+        if (c.type === 'video' && el.videoWidth) {
+          const w = el.videoWidth, h = el.videoHeight;
+          if (!ent.still) ent.still = document.createElement('canvas');
+          if (ent.still.width !== w || ent.still.height !== h) { ent.still.width = w; ent.still.height = h; }
+          try { ent.still.getContext('2d').drawImage(el, 0, 0, w, h); ent.stillOk = true; } catch { ent.stillOk = false; }
+        }
+      });
       el.addEventListener('loadeddata', () => { E.needs = true; });
       el.addEventListener('error', () => { ent.failed = true; });
       el.src = url;
@@ -882,7 +892,8 @@
     if (c.type === 'video') {
       if (E.frameOverride) { const ov = E.frameOverride.get(key); return ov && ov.src ? ov : null; } // exporter supplies exact frames
       const ent = E.pool.get(key);
-      if (!ent || ent.el.readyState < 2) return null;
+      if (!ent) return null;
+      if (ent.el.readyState < 2) return ent.stillOk ? { src: ent.still, w: ent.still.width, h: ent.still.height, fit: true } : null;
       return { src: ent.el, w: ent.el.videoWidth, h: ent.el.videoHeight, fit: true };
     }
     if (c.type === 'image') { const img = getImage(c.mediaId); return img ? { src: img, w: img.naturalWidth, h: img.naturalHeight, fit: true } : null; }
