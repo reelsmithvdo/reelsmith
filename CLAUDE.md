@@ -257,6 +257,9 @@ Everything below is **live and pushed** (main = origin/main; last full `npm test
   (Issues on reelsmith-feedback), BREVO_API_KEY. The website Worker also binds the D1 database (`DB`, read for pages).
 - The website Worker's cron (:17, :47) calls the admin's /api/publish (header x-rs-scheduler, stripped from visitor
   requests) for the follow-ups above.
+- If Settings ▸ Connections shows Search Console / Analytics "Invalid JWT Signature" (happened 2026-12-22): the
+  live GOOGLE_PRIVATE_KEY no longer matches a valid key — re-set GOOGLE_PRIVATE_KEY/GOOGLE_CLIENT_EMAIL on reelsmith-admin
+  from the key file (`wrangler secret put … --name reelsmith-admin`, wrangler logged in on the Reelsmith account).
 - Cloudflare gotchas: tokens must be added as **Secret** (plain-text Variables are wiped on every deploy);
   `/admin*`, `/api/*` and the D1-served paths (`/blog*`, `/tutorials*`, sitemap, llms.txt, search index,
   `/assets/blog/*`) are in `run_worker_first` (wrangler.jsonc) — without it browser visits get the 404 page.
