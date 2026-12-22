@@ -9,6 +9,9 @@
 // - 'profile' (projects made before AI mode have no mode and use this): spectral subtraction with a learned noise
 //   profile. Only helps when the pauses contain the noise; recordings whose pauses are (near) silent — phones and
 //   apps often gate them — have nothing to learn from, which is why AI is the default.
+// - 'tone' (Whine remover only): no AI, no learning — removes thin steady tones under the voice (worklet
+//   'rs-dewhine' in worklets/gate.js). Every other method can add it too (afx.nr.whine); Clean Up Audio turns it on by
+//   itself when it hears such a tone (D.findWhine). The whine node runs first, then the method's node.
 // RS.denoise.learn(clip) measures the clip's background noise: it decodes the clip's source range, takes the
 // short-time spectrum (same FFT as the 'rs-denoise' worklet in worklets/gate.js) and averages the quietest
 // frames — the pauses, where only the noise is left. The profile is stored on the clip (afx.nr.profile, dB
@@ -21,8 +24,18 @@
   D.PROFILE_DEFAULTS = { reduction: 15, sensitivity: 4 };
   const isAi = (nr) => !!nr && (nr.mode === 'ai' || nr.mode === 'hq');
   const isHq = (nr) => !!nr && nr.mode === 'hq';
-  // The worklet's delay in seconds at 48 kHz (the exporter renders at 48 kHz and starts sources this much earlier).
-  D.latency = (afx) => (!afx || !afx.nr ? 0 : isHq(afx.nr) ? 1920 : isAi(afx.nr) ? 960 : N) / SR;
+  const isTone = (nr) => !!nr && nr.mode === 'tone';
+  const hasWhine = (nr) => !!nr && (isTone(nr) || !!nr.whine);
+  const WHINE_N = 4096; // RsDewhine.N
+  // The worklets' delay in seconds at 48 kHz (the exporter renders at 48 kHz and starts sources this much earlier).
+  D.latency = (afx) => {
+    const nr = afx && afx.nr;
+    if (!nr) return 0;
+    const m = isTone(nr) ? 0 : isHq(nr) ? 1920 : isAi(nr) ? 960 : nr.profile ? N : 0;
+    return (m + (hasWhine(nr) ? WHINE_N : 0)) / SR;
+  };
+  // Export pre-roll per segment: the whine remover needs about a second of sound to find the tones.
+  D.preRoll = () => (uses(hasWhine) ? 2 : D.used() ? 0.25 : 0);
 
   // ---------- High quality: DeepFilterNet 3 (engine + model), fetched on first use ----------
   let hq = null, hqLoading = null;
@@ -55,8 +68,9 @@
     return p;
   };
   // Engine chain key: Reduction changes in AI modes are sent to the running node instead of rebuilding the chain.
-  D.chainAfx = (afx) => (afx && isHq(afx.nr) ? Object.assign({}, afx, { nr: { mode: 'hq' } }) : afx);
+  D.chainAfx = (afx) => (afx && isHq(afx.nr) ? Object.assign({}, afx, { nr: { mode: 'hq', whine: !!afx.nr.whine } }) : afx);
   D.update = (node, afx) => {
+    node = node && (node.rsOut || node);
     if (!node || !node.rsHq || !afx || !isHq(afx.nr)) return;
     if (node.rsReduction !== afx.nr.reduction) { node.rsReduction = afx.nr.reduction; node.port.postMessage({ reduction: afx.nr.reduction }); }
   };
@@ -113,21 +127,24 @@
     return (await oc.startRendering()).getChannelData(0);
   }
 
-  // In-place radix-2 FFT (forward).
-  const rev = new Uint32Array(N), cs = new Float32Array(N / 2), sn = new Float32Array(N / 2);
-  for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < 10; b++) r |= ((i >> b) & 1) << (9 - b); rev[i] = r; }
-  for (let i = 0; i < N / 2; i++) { cs[i] = Math.cos((2 * Math.PI * i) / N); sn[i] = Math.sin((2 * Math.PI * i) / N); }
-  function fft(re, im) {
-    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
-    for (let size = 2; size <= N; size <<= 1) {
-      const half = size >> 1, step = N / size;
-      for (let s = 0; s < N; s += size) for (let j = 0, k = 0; j < half; j++, k += step) {
-        const wr = cs[k], wi = -sn[k], a = s + j, b = a + half;
-        const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
-        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+  // In-place radix-2 FFT (forward) of size n.
+  function makeFft(n) {
+    const bits = Math.log2(n), rev = new Uint32Array(n), cs = new Float32Array(n / 2), sn = new Float32Array(n / 2);
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+    for (let i = 0; i < n / 2; i++) { cs[i] = Math.cos((2 * Math.PI * i) / n); sn[i] = Math.sin((2 * Math.PI * i) / n); }
+    return (re, im) => {
+      for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+      for (let size = 2; size <= n; size <<= 1) {
+        const half = size >> 1, step = n / size;
+        for (let s = 0; s < n; s += size) for (let j = 0, k = 0; j < half; j++, k += step) {
+          const wr = cs[k], wi = -sn[k], a = s + j, b = a + half;
+          const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
       }
-    }
+    };
   }
+  const fft = makeFft(N);
 
   // Noise power per bin (dB) from samples: the mean spectrum of the quietest 10 % of frames.
   D.profileOf = (x) => {
@@ -152,6 +169,42 @@
     return Array.from(sum, (v) => Math.round(10 * Math.log10(v / take.length + 1e-20) * 10) / 10);
   };
 
+  // Steady thin tones (a whine) in samples: the 25th-percentile spectrum of the frames with sound (4096-point FFT) has
+  // narrow peaks ≥ 10 dB above the bins around them, between 300 Hz and 8 kHz. Returns their frequencies (Hz); two or
+  // more mean a whine. Clean speech and music give none (voice harmonics and notes move).
+  D.findWhine = (x, rate = SR) => {
+    const M = 4096, hop = 2048, Bm = M / 2 + 1, fft4 = makeFft(M);
+    const win = new Float32Array(M);
+    for (let i = 0; i < M; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / M);
+    const re = new Float32Array(M), im = new Float32Array(M), frames = [];
+    for (let s = 0; s + M <= x.length; s += hop) {
+      let e = 0;
+      for (let j = 0; j < M; j++) { re[j] = x[s + j] * win[j]; im[j] = 0; e += re[j] * re[j]; }
+      if (e / M < 3.2e-8) continue; // muted
+      fft4(re, im);
+      const p = new Float32Array(Bm);
+      for (let k = 0; k < Bm; k++) p[k] = re[k] * re[k] + im[k] * im[k];
+      frames.push(p);
+    }
+    if (frames.length < 40) return [];
+    const fl = new Float32Array(Bm), col = new Float32Array(frames.length), q = Math.floor(frames.length * 0.25);
+    for (let k = 0; k < Bm; k++) {
+      for (let i = 0; i < frames.length; i++) col[i] = frames[i][k];
+      col.sort(); fl[k] = 10 * Math.log10(col[q] + 1e-20);
+    }
+    const d = new Float32Array(Bm), around = [];
+    for (let k = 0; k < Bm; k++) {
+      around.length = 0;
+      for (let j = -15; j <= 15; j++) around.push(fl[Math.min(Bm - 1, Math.max(0, k + j))]);
+      around.sort((a, b) => a - b); d[k] = fl[k] - around[15];
+    }
+    const out = [];
+    for (let k = Math.ceil((300 * M) / rate); k < Math.min(Bm - 1, (8000 * M) / rate); k++) {
+      if (d[k] > 10 && d[k] >= d[k - 1] && d[k] >= d[k + 1]) out.push(Math.round((k * rate) / M));
+    }
+    return out;
+  };
+
   D.learn = async (c) => {
     const x = await clipSamples(c);
     const profile = D.profileOf(x);
@@ -159,27 +212,58 @@
     return { profile, profileRate: SR };
   };
 
-  // Learn each clip's noise, then turn on Noise Reduction (one undo step).
+  // Clips that have no whine setting yet: listen for a whine (first 2 minutes) and turn the remover on if there is one.
+  async function detectWhine(clips) {
+    const found = new Set();
+    for (const c of clips) {
+      if (c.afx && c.afx.nr && c.afx.nr.whine !== undefined) continue;
+      try { if (D.findWhine(await clipSamples(c)).length >= 2) found.add(c.id); } catch { /* no audio: nothing to find */ }
+    }
+    return found;
+  }
+  // The whine setting a clip keeps when its method changes (undefined = never set, detect it).
+  const whineOf = (c, found) => (found.has(c.id) ? true : c.afx && c.afx.nr && c.afx.nr.whine !== undefined ? !!c.afx.nr.whine : isTone(c.afx && c.afx.nr) ? true : false);
+
+  // Turn on Noise Reduction with a method (one undo step).
   D.apply = async (clips, mode = 'ai') => {
     clips = clips.filter((c) => c.type === 'audio');
     if (!clips.length) return RS.toast('Select an audio clip (or a video clip with sound)');
-    if (mode === 'ai' || mode === 'hq') {
-      const hi = mode === 'hq';
-      if (hi ? !hq : !wasm) RS.toast(hi ? 'Downloading the high-quality voice model (one-time, about 10 MB)…' : 'Getting the noise remover ready (one-time ~150 KB download)…', 'info', hi ? 6000 : 2500);
-      try { await (hi ? D.loadHq() : D.loadModel()); } catch (err) { return RS.toast('Noise Reduction: ' + (err.message || err), 'error', 5000); }
+    if (mode === 'tone') {
       RS.commit('Apply Noise Reduction', () => {
         for (const x of clips) {
           const c = RS.getClip(x.id);
           if (!c) continue;
           c.fx = [...new Set([...(c.fx || []), 'nr'])];
           c.afx = c.afx || {};
-          const old = c.afx.nr && isAi(c.afx.nr) ? c.afx.nr : {};
-          c.afx.nr = Object.assign({}, D.DEFAULTS, old, { mode });
+          c.afx.nr = { mode: 'tone', whine: true };
         }
       });
       RS.select(RS.withLinked([RS.getClip(clips[0].id)]).map((x) => x.id));
       RS.emit('show-tab', 'effectControls');
-      RS.toast(hi ? 'High-quality Noise Reduction on' : 'Noise Reduction on — still noisy? Raise Reduction in Effect Controls ▸ Audio', 'info', 3200);
+      RS.toast('Whine remover on — it follows the tones by itself', 'info', 3200);
+      return;
+    }
+    if (mode === 'ai' || mode === 'hq') {
+      const hi = mode === 'hq';
+      if (hi ? !hq : !wasm) RS.toast(hi ? 'Downloading the high-quality voice model (one-time, about 10 MB)…' : 'Getting the noise remover ready (one-time ~150 KB download)…', 'info', hi ? 6000 : 2500);
+      let found;
+      try { [found] = await Promise.all([detectWhine(clips), hi ? D.loadHq() : D.loadModel()]); }
+      catch (err) { return RS.toast('Noise Reduction: ' + (err.message || err), 'error', 5000); }
+      RS.commit('Apply Noise Reduction', () => {
+        for (const x of clips) {
+          const c = RS.getClip(x.id);
+          if (!c) continue;
+          const whine = whineOf(c, found);
+          c.fx = [...new Set([...(c.fx || []), 'nr'])];
+          c.afx = c.afx || {};
+          const old = c.afx.nr && isAi(c.afx.nr) ? c.afx.nr : {};
+          c.afx.nr = Object.assign({}, D.DEFAULTS, old, { mode, whine });
+        }
+      });
+      RS.select(RS.withLinked([RS.getClip(clips[0].id)]).map((x) => x.id));
+      RS.emit('show-tab', 'effectControls');
+      RS.toast(found.size ? 'Noise Reduction on — it also heard a whine (a thin steady tone) and removes it'
+        : hi ? 'High-quality Noise Reduction on' : 'Noise Reduction on — still noisy? Raise Reduction in Effect Controls ▸ Audio', 'info', found.size ? 4500 : 3200);
       return;
     }
     RS.toast('Learning the background noise…', 'info', 1800);
@@ -195,8 +279,8 @@
         if (!c) continue;
         c.fx = [...new Set([...(c.fx || []), 'nr'])];
         c.afx = c.afx || {};
-        const old = c.afx.nr && !isAi(c.afx.nr) ? c.afx.nr : {};
-        c.afx.nr = Object.assign({}, D.PROFILE_DEFAULTS, old, p, { mode: 'profile' });
+        const old = c.afx.nr && !isAi(c.afx.nr) && !isTone(c.afx.nr) ? c.afx.nr : {};
+        c.afx.nr = Object.assign({}, D.PROFILE_DEFAULTS, old, p, { mode: 'profile', whine: whineOf(c, new Set()) });
       }
     });
     RS.select(RS.withLinked([RS.getClip([...learned.keys()][0])]).map((x) => x.id));
@@ -217,15 +301,24 @@
       RS.commit('Learn Noise', () => {
         const x = RS.getClip(clipId);
         if (!x || !x.afx || !x.afx.nr) return;
-        x.afx.nr = Object.assign({}, D.PROFILE_DEFAULTS, isAi(x.afx.nr) ? {} : x.afx.nr, p, { mode: 'profile' });
+        x.afx.nr = Object.assign({}, D.PROFILE_DEFAULTS, isAi(x.afx.nr) || isTone(x.afx.nr) ? {} : x.afx.nr, p, { mode: 'profile', whine: whineOf(x, new Set()) });
       });
       RS.toast('Noise profile updated');
     } catch (err) { RS.toast('Noise Reduction: ' + (err.message || err), 'error', 4000); }
   };
 
-  // Worklet node for a clip (or null). Sits before the clip's gain so volume changes don't change the noise level.
+  // The clip's Noise Reduction nodes (or null): the whine remover (if on) feeding the method's node. Returns the first
+  // node; .rsOut is the last one when there are two (connect the source to the node, node.rsOut || node onwards).
+  // Sits before the clip's gain so volume changes don't change the noise level.
   D.node = (ctx, afx, ok) => {
     if (!ok || !afx || !afx.nr) return null;
+    const m = isTone(afx.nr) ? null : methodNode(ctx, afx);
+    if (!hasWhine(afx.nr)) return m;
+    const w = new AudioWorkletNode(ctx, 'rs-dewhine', { outputChannelCount: [2] });
+    if (m) { w.connect(m); w.rsOut = m; }
+    return w;
+  };
+  function methodNode(ctx, afx) {
     if (isHq(afx.nr)) {
       if (!hq) { D.loadHq().catch((err) => console.warn('high-quality noise model unavailable', err)); return null; }
       const p = D.prepareContext(ctx);
@@ -246,6 +339,6 @@
       outputChannelCount: [2],
       processorOptions: { profile: afx.nr.profile, profileRate: afx.nr.profileRate || SR, reduction: afx.nr.reduction, sensitivity: afx.nr.sensitivity },
     });
-  };
-  D.used = () => S.project.sequences.some((q) => q.clips.some((c) => c.afx && c.afx.nr && (isAi(c.afx.nr) || c.afx.nr.profile)));
+  }
+  D.used = () => uses((nr) => isAi(nr) || hasWhine(nr) || !!nr.profile);
 })(window.RS);

@@ -443,14 +443,23 @@
     const fx = a.afx || {};
     const head = (t) => RS.h('div', { class: 'ec-sub-head' }, t);
     if (fx.nr) {
-      const mode = fx.nr.mode === 'ai' || fx.nr.mode === 'hq' ? fx.nr.mode : 'profile', ai = mode !== 'profile';
-      const method = RS.h('select', { title: 'AI Standard: fast, works on any device. AI High quality: cleaner voice (best on hiss and loud noise), a one-time ~10 MB download, made for voice — music is treated as noise. Learned noise profile: only removes the noise heard in the pauses.' },
-        RS.h('option', { value: 'ai' }, 'AI voice cleanup — Standard'), RS.h('option', { value: 'hq' }, 'AI voice cleanup — High quality'), RS.h('option', { value: 'profile' }, 'Learned noise profile'));
+      const mode = ['ai', 'hq', 'tone'].includes(fx.nr.mode) ? fx.nr.mode : 'profile', ai = mode === 'ai' || mode === 'hq';
+      const method = RS.h('select', { title: 'AI Standard: fast, works on any device. AI High quality: cleaner voice (best on hiss and loud noise), a one-time ~10 MB download, made for voice — music is treated as noise. Learned noise profile: only removes the noise heard in the pauses. Whine remover only: removes thin steady tones (laptop or fan whine) and leaves everything else as it is.' },
+        RS.h('option', { value: 'ai' }, 'AI voice cleanup — Standard'), RS.h('option', { value: 'hq' }, 'AI voice cleanup — High quality'), RS.h('option', { value: 'profile' }, 'Learned noise profile'),
+        RS.h('option', { value: 'tone' }, 'Whine remover only'));
       method.value = mode;
       method.addEventListener('change', () => { if (method.value === 'profile') RS.denoise.relearn(a.id); else RS.denoise.apply([RS.getClip(a.id)], method.value); });
       rows.push(head('Noise Reduction'),
         RS.h('div', { class: 'ec-row flex' }, RS.h('div', { class: 'sw-space' }), RS.h('label', null, 'Method'), method));
-      if (ai) {
+      // a thin steady tone under the voice (laptop electronics, a fan): removed before the method runs
+      if (mode !== 'tone') {
+        const row = toggle('Remove whine', () => A('nr')().whine, (v) => { A('nr')().whine = v; });
+        row.title = 'Removes thin steady tones under the voice — a laptop or fan whine you hear only while someone talks';
+        rows.push(row);
+      }
+      if (mode === 'tone') {
+        rows.push(RS.h('div', { class: 'ec-row flex' }, RS.h('div', { class: 'sw-space' }), RS.h('label', null, 'Follows the whine by itself — nothing to set')));
+      } else if (ai) {
         // how far the original sound stays below the cleaned one (40 dB = only the cleaned sound)
         rows.push(objRow('Reduction', () => A('nr')().reduction, (v) => { A('nr')().reduction = v; }, 0, 40, 0.5, 'dB', 30));
       } else {

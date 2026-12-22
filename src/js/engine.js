@@ -264,7 +264,7 @@
     E.pool.delete(key);
     try {
       ent.el.pause();
-      if (ent.node) { ent.node.disconnect(); ent.gain.disconnect(); ent.pan.disconnect(); if (ent.nr) ent.nr.disconnect(); (ent.afx || []).forEach((n) => n.disconnect()); }
+      if (ent.node) { ent.node.disconnect(); ent.gain.disconnect(); ent.pan.disconnect(); if (ent.nr) { ent.nr.disconnect(); if (ent.nr.rsOut) ent.nr.rsOut.disconnect(); } (ent.afx || []).forEach((n) => n.disconnect()); }
       ent.el.removeAttribute('src');
       ent.el.load();
       ent.el.remove();
@@ -406,9 +406,9 @@
         if (ent.afxKey !== akey) {
           ent.gain.disconnect(); ent.pan.disconnect(); (ent.afx || []).forEach((n) => n.disconnect());
           // Noise Reduction goes before the gain (its profile was measured at unity gain)
-          ent.node.disconnect(); if (ent.nr) ent.nr.disconnect();
+          ent.node.disconnect(); if (ent.nr) { ent.nr.disconnect(); if (ent.nr.rsOut) ent.nr.rsOut.disconnect(); }
           ent.nr = RS.denoise ? RS.denoise.node(actx, c.afx, E.gateReady) : null;
-          if (ent.nr) ent.node.connect(ent.nr).connect(ent.gain); else ent.node.connect(ent.gain);
+          if (ent.nr) { ent.node.connect(ent.nr); (ent.nr.rsOut || ent.nr).connect(ent.gain); } else ent.node.connect(ent.gain);
           ent.afx = E.buildAfx(actx, c.afx, E.gateReady);
           if (ent.afx.length) { ent.gain.connect(ent.afx[0]); ent.afx[ent.afx.length - 1].connect(ent.pan); } else ent.gain.connect(ent.pan);
           ent.pan.connect(E.bus(it.bus).input);

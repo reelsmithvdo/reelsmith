@@ -33,7 +33,7 @@ const pauseVoice = (t) => t.page(async () => {
 // alone, as WAV files in window.__sp; mixOf() places one on A1 (optionally with AI Noise Reduction) and keeps its
 // 16 kHz mix in window.__mix[key].
 const speechSetup = (t) => t.page(async () => {
-  if (window.__sp && window.__sp.v === 2) return;
+  if (window.__sp && window.__sp.v === 3) return;
   const f = await T.fixture('speech.m4a');
   const buf = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await f.arrayBuffer());
   const sr = 48000, n = Math.min(buf.length, sr * 6), clean = new Float32Array(n);
@@ -45,6 +45,9 @@ const speechSetup = (t) => t.page(async () => {
   const g = Math.sqrt(e / n) / 3 / Math.sqrt(q / n); // noise RMS = speech RMS / 3
   for (let i = 0; i < n; i++) noise[i] *= g;
   const noisy = clean.map((v, i) => v + noise[i]);
+  // a laptop whine: two thin steady tones (814 and 1725 Hz) at −26 dB below the speech
+  const tr = Math.sqrt(e / n) / 20 / Math.SQRT1_2 / 2;
+  const whiny = clean.map((v, i) => v + tr * (Math.sin((2 * Math.PI * 814 * i) / sr) + Math.sin((2 * Math.PI * 1725 * i) / sr + 1)));
   const wav = (x, name) => {
     const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b);
     const s = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
@@ -53,7 +56,7 @@ const speechSetup = (t) => t.page(async () => {
     for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
     return new File([b], name, { type: 'audio/wav' });
   };
-  window.__sp = { clean: wav(clean, 'clean.wav'), noisy: wav(noisy, 'noisy.wav'), noise: wav(noise, 'noise.wav'), secs: n / sr, v: 2 };
+  window.__sp = { clean: wav(clean, 'clean.wav'), noisy: wav(noisy, 'noisy.wav'), noise: wav(noise, 'noise.wav'), whiny: wav(whiny, 'whiny.wav'), secs: n / sr, v: 3 };
   window.__mix = {};
 });
 const mixOf = async (t, which, ai) => {
@@ -138,6 +141,44 @@ module.exports = {
       await t.until(`T.clips('audio')[0].afx.nr.mode === 'ai'`, 5000, 'Method did not switch to Standard');
       await t.sleep(200); await pick('hq');
       await t.until(`T.clips('audio')[0].afx.nr.mode === 'hq'`, 5000, 'Method did not switch to High quality');
+    },
+    'Noise Reduction removes a whine (steady tones under the voice): found by Clean Up Audio, voice untouched, in sync': async (t) => {
+      await speechSetup(t);
+      // Clean Up Audio hears the whine and turns the remover on; on clean speech it stays off
+      for (const [which, want] of [['whiny', true], ['clean', false]]) {
+        await t.reset();
+        await t.page(async (which) => { const [m] = await T.import(window.__sp[which]); T.place(m.id, 'A1', 0); await RS.denoise.apply(T.clips('audio'), 'ai'); }, which);
+        t.ok(await t.eval(`T.clips('audio')[0].afx.nr.whine === ${want}`), `${which}: whine remover should be ${want ? 'on' : 'off'}`);
+      }
+      await mixOf(t, 'clean'); await mixOf(t, 'clean', 'tone'); await mixOf(t, 'whiny'); await mixOf(t, 'whiny', 'tone');
+      t.ok(await t.eval(`T.clips('audio')[0].afx.nr.mode === 'tone'`), 'Whine remover only not applied');
+      // compare from 1.5 s on (the remover needs about half a second of sound to find the tones)
+      const tail = (a, b) => t.page((a, b) => {
+        const o = Math.round(1.2 * 16000), x = window.__mix[a].subarray(o), y = window.__mix[b].subarray(o), n = Math.min(x.length, y.length);
+        let xx = 0, yy = 0, xy = 0, dd = 0;
+        for (let i = 0; i < n; i++) { xx += x[i] * x[i]; yy += y[i] * y[i]; xy += x[i] * y[i]; dd += (x[i] - y[i]) ** 2; }
+        return { a: Math.sqrt(xx / n), b: Math.sqrt(yy / n), diff: Math.sqrt(dd / n), corr: xy / Math.sqrt(xx * yy || 1) };
+      }, a, b);
+      const sp = await tail('clean+tone', 'clean');
+      t.gt(sp.corr, 0.98, `clean speech changed or moved in time (corr ${sp.corr.toFixed(4)})`);
+      t.near(sp.a / sp.b, 1, 0.05, 'speech level changed');
+      // amplitude of each tone in the mix (lock-in over the tail): ≥ 15 dB lower
+      const tone = (key, f) => t.page((key, f) => {
+        const o = Math.round(1.2 * 16000), x = window.__mix[key];
+        let re = 0, im = 0;
+        for (let i = o; i < x.length; i++) { re += x[i] * Math.cos((2 * Math.PI * f * i) / 16000); im += x[i] * Math.sin((2 * Math.PI * f * i) / 16000); }
+        return (2 * Math.hypot(re, im)) / (x.length - o);
+      }, key, f);
+      for (const f of [814, 1725]) {
+        const before = await tone('whiny', f), after = await tone('whiny+tone', f);
+        t.lt(after, before / 5.6, `${f} Hz whine not removed (≥ 15 dB): ${before.toFixed(5)} → ${after.toFixed(5)}`);
+      }
+      // the Effect Controls checkbox turns it on for another method
+      await t.page(async () => { await RS.denoise.apply(T.clips('audio'), 'ai'); T.select(T.clips('audio')[0].id); RS.emit('show-tab', 'effectControls'); });
+      t.ok(await t.eval(`T.clips('audio')[0].afx.nr.mode === 'ai' && T.clips('audio')[0].afx.nr.whine === true`), 'switching method lost the whine remover');
+      await t.sleep(200);
+      await t.eval(`(() => { const l = [...document.querySelectorAll('.ec-row label')].find((x) => x.textContent === 'Remove whine'); const cb = l.parentElement.querySelector('input[type=checkbox]'); cb.click(); return 1; })()`);
+      await t.until(`T.clips('audio')[0].afx.nr.whine === false`, 3000, 'Remove whine checkbox did not turn it off');
     },
     'Noise Reduction ▸ Learned noise profile lowers steady noise in pauses and keeps the voice': async (t) => {
       await t.reset(); await noisySetup(t);

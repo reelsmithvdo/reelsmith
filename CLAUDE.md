@@ -35,6 +35,15 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
    (Desktop installers are dropped.)
 
 ## Status (last updated 2026-12-22) — read this to pick up where we left off
+- **2026-12-22 — Whine remover (Noise Reduction):** `afx.nr.whine` (checkbox "Remove whine", works with every method)
+  and Method 'tone' = "Whine remover only" (no AI). Removes thin steady tones under the voice (laptop electronics/fan
+  through a built-in mic, heard only while someone talks because the app muted the pauses — the owner's contract-act.mp4
+  lecture: tones 814/1725 Hz, later 454/1474/2379/2833 Hz, drifting). Worklet `rs-dewhine` in `src/js/worklets/gate.js`
+  (4096 FFT, per-bin 25th percentile over ~2 s of sound, narrow peaks ≥ 10 dB above 31-bin median, 300 Hz–12 kHz,
+  latency 4096 samples, chained before the method's node via `node.rsOut`); export pre-roll 2 s when used
+  (`RS.denoise.preRoll`). Clean Up Audio runs `RS.denoise.findWhine` on the first 2 min and turns it on when it finds
+  ≥ 2 tones (none found in clean speech or music tests). On the real clip: tones −26…−29 dB, voice −0.08 dB.
+  Why: the AI methods kept the whine as part of the voice and damaged the voice around it.
 - **2026-12-21 — AI Noise Reduction ("Clean Up Audio"):** right-click / Clip menu item renamed from "Reduce Background
   Noise" to **Clean Up Audio** (owner's wish); the effect is still "Noise Reduction". `afx.nr.mode`:
   'ai' = Standard (default): RNNoise (Xiph, ~150 KB WebAssembly in `src/vendor/rnnoise/`; worklet `rs-rnnoise` in
@@ -48,7 +57,7 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
   touches flat white hiss and hum (use DeHum); DeepFilterNet removes ~18 dB between words on the CrPC clip and lowers
   its roomy voice ~4 dB. AI methods treat music as noise — voice only. Blog post "remove background noise" rewritten.
 
-Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-12-21: 402 passed, 0 failed;
+Everything below is **live and pushed** (main = origin/main; last full `npm test` 2026-12-22: 405 passed, 0 failed;
 `npm test -- --live --mode=web` 2026-12-21: 139 passed, 0 failed).
 - **2026-12-05 — content moved fully into D1 (owner's decision, "like Algo Matryx"):** GitHub has only code. Blog,
   tutorials, sitemap, llms.txt, search index and all post images are served by the website Worker from D1 (see

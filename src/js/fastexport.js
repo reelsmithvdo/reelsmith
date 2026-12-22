@@ -81,7 +81,7 @@
   // Noise Reduction is a short-time FFT with state and a fixed delay: render a little earlier than asked
   // (so each 10-second segment starts warmed up, without a gap) and drop that pre-roll.
   async function renderAudio(a, b) {
-    const pre = RS.denoise && RS.denoise.used() ? 0.25 : 0;
+    const pre = RS.denoise ? RS.denoise.preRoll() : 0;
     if (!pre) return renderRaw(a, b);
     const raw = await renderRaw(a - pre, b);
     const len = Math.max(1, Math.round((b - a) * raw.sampleRate)), off = raw.length - len;
@@ -121,7 +121,7 @@
       // [noise reduction →] gain → audio effects → pan → mix (same chain as playback)
       const nr = RS.denoise ? RS.denoise.node(oc, r.c.afx, gateOk) : null;
       const input = nr || gain;
-      if (nr) nr.connect(gain);
+      if (nr) (nr.rsOut || nr).connect(gain);
       const lead = nr ? RS.denoise.latency(r.c.afx) : 0; // play the source this much earlier to cancel the worklet's delay
       const fx = E().buildAfx(oc, r.c.afx, gateOk);
       const panner = oc.createStereoPanner();

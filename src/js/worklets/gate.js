@@ -174,6 +174,136 @@ class RsDenoise extends AudioWorkletProcessor {
 RsDenoise.N = 1024;
 registerProcessor('rs-denoise', RsDenoise);
 
+// Whine remover: thin steady tones under the voice — laptop/phone electronics or a fan heard by a built-in mic, often
+// only while someone talks because the recording app mutes the pauses (so no method can learn them from a pause, and
+// the AI models keep them as part of the voice). Short-time FFT (4096 samples ≈ 12 Hz bins, 75 % overlap, sqrt-Hann).
+// For every bin it follows the 25th percentile of the power over the last ~2 s of sound (muted frames are skipped):
+// voice harmonics keep moving, so what stays is the steady part. Bins (300 Hz–12 kHz) where that floor is a narrow peak (≥ 10 dB above
+// the median of the 31 bins around it) are tones; twice their level is subtracted from those bins only, so the rest of
+// the voice is untouched. Follows tones that change or drift. Output delayed by exactly N samples (RsDewhine.N).
+class RsDewhine extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    const N = this.N = 4096, H = this.H = 1024, B = this.B = N / 2 + 1;
+    this.L = Math.max(16, Math.round((2 * sampleRate) / H)); // history: ~2 s of frames with sound
+    this.hist = new Float32Array(this.L * B); this.hn = 0; this.hw = 0; this.sinceUpd = 0;
+    this.floorDb = new Float32Array(B); this.rem = new Float32Array(B); this.tone = new Uint8Array(B);
+    this.tmp = new Float32Array(this.L); this.med = new Float32Array(31);
+    // from 300 Hz: below that the voice's own pitch can be this steady
+    this.kLo = Math.ceil((300 * N) / sampleRate); this.kHi = Math.min(B - 2, Math.floor((12000 * N) / sampleRate));
+    this.win = new Float32Array(N);
+    for (let i = 0; i < N; i++) this.win[i] = Math.sqrt(0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+    this.inR = [new Float32Array(N), new Float32Array(N)];
+    this.outR = [new Float32Array(N), new Float32Array(N)];
+    this.re = [new Float32Array(N), new Float32Array(N)];
+    this.im = [new Float32Array(N), new Float32Array(N)];
+    this.p = new Float32Array(B);
+    this.w = 0; this.cnt = 0;
+    this.rev = new Uint32Array(N);
+    const bits = Math.log2(N);
+    for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); this.rev[i] = r; }
+    this.cos = new Float32Array(N / 2); this.sin = new Float32Array(N / 2);
+    for (let i = 0; i < N / 2; i++) { this.cos[i] = Math.cos((2 * Math.PI * i) / N); this.sin[i] = Math.sin((2 * Math.PI * i) / N); }
+  }
+  // k-th smallest of a[0..n) (quickselect; reorders a)
+  select(a, n, k) {
+    let lo = 0, hi = n - 1;
+    while (lo < hi) {
+      const piv = a[(lo + hi) >> 1];
+      let i = lo, j = hi;
+      while (i <= j) {
+        while (a[i] < piv) i++;
+        while (a[j] > piv) j--;
+        if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; }
+      }
+      if (k <= j) hi = j; else if (k >= i) lo = i; else break;
+    }
+    return a[k];
+  }
+  // the steady floor of every bin over the history, and which bins are tones
+  update() {
+    const B = this.B, L = this.L, n = Math.min(this.hn, L), hist = this.hist, tmp = this.tmp, fl = this.floorDb;
+    const q = Math.floor(n * 0.25);
+    for (let k = 0; k < B; k++) {
+      for (let j = 0; j < n; j++) tmp[j] = hist[j * B + k];
+      fl[k] = 10 * Math.log10(this.select(tmp, n, q) + 1e-20);
+    }
+    const tone = this.tone, rem = this.rem, med = this.med;
+    tone.fill(0);
+    for (let k = this.kLo; k <= this.kHi; k++) {
+      let m = 0;
+      for (let d = -15; d <= 15; d++) med[m++] = fl[Math.min(B - 1, Math.max(0, k + d))];
+      if (fl[k] - this.select(med, 31, 15) > 10) { tone[k - 1] = 1; tone[k] = 1; tone[k + 1] = 1; }
+    }
+    for (let k = 0; k < B; k++) rem[k] = tone[k] ? 2 * Math.pow(10, fl[k] / 20) : 0;
+  }
+  fft(re, im, inv) {
+    const N = this.N, rev = this.rev;
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1, step = N / size;
+      for (let s = 0; s < N; s += size) {
+        for (let j = 0, k = 0; j < half; j++, k += step) {
+          const wr = this.cos[k], wi = inv ? this.sin[k] : -this.sin[k];
+          const a = s + j, b = a + half;
+          const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+  }
+  frame(nch) {
+    const N = this.N, B = this.B, w = this.w, win = this.win, P = this.p;
+    let e = 0;
+    for (let ch = 0; ch < nch; ch++) {
+      const re = this.re[ch], im = this.im[ch], src = this.inR[ch];
+      for (let j = 0; j < N; j++) { const v = src[(w + j) % N] * win[j]; re[j] = v; im[j] = 0; e += v * v; }
+      this.fft(re, im, false);
+    }
+    for (let k = 0; k < B; k++) {
+      let p = 0;
+      for (let ch = 0; ch < nch; ch++) p += this.re[ch][k] * this.re[ch][k] + this.im[ch][k] * this.im[ch][k];
+      P[k] = p / nch;
+    }
+    const open = e / (N * nch) > 3.2e-8; // not muted (−75 dB)
+    if (open) {
+      this.hist.set(P, this.hw * B); this.hw = (this.hw + 1) % this.L; this.hn++;
+      if (++this.sinceUpd >= 4 && this.hn >= this.L / 4) { this.sinceUpd = 0; this.update(); }
+    }
+    const scale = 0.5 / N, rem = this.rem, act = open && this.hn >= this.L / 4;
+    for (let ch = 0; ch < nch; ch++) {
+      const re = this.re[ch], im = this.im[ch], out = this.outR[ch];
+      for (let k = 0; k < B; k++) {
+        if (act && rem[k] > 0) {
+          const g = Math.max(0.03, 1 - rem[k] / (Math.sqrt(P[k]) + 1e-12));
+          re[k] *= g; im[k] *= g;
+        }
+        if (k > 0 && k < N / 2) { re[N - k] = re[k]; im[N - k] = -im[k]; }
+      }
+      this.fft(re, im, true);
+      for (let j = 0; j < N; j++) out[(w + j) % N] += re[j] * win[j] * scale;
+    }
+  }
+  process(inputs, outputs) {
+    const input = inputs[0], output = outputs[0];
+    const n = output[0].length, N = this.N;
+    const nch = input && input.length > 1 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const w = this.w;
+      for (let ch = 0; ch < 2; ch++) this.inR[ch][w] = input && input.length ? (input[ch] || input[0])[i] : 0;
+      // mono in: both outputs at −3 dB, as a stereo panner at centre does with a mono input
+      if (nch === 1) { const y = this.outR[0][w] * Math.SQRT1_2; for (let ch = 0; ch < output.length; ch++) output[ch][i] = y; }
+      else for (let ch = 0; ch < output.length; ch++) output[ch][i] = this.outR[ch & 1][w];
+      this.outR[0][w] = 0; this.outR[1][w] = 0;
+      this.w = (w + 1) % N;
+      if (++this.cnt === this.H) { this.cnt = 0; this.frame(nch); }
+    }
+    return true;
+  }
+}
+RsDewhine.N = 4096;
+registerProcessor('rs-dewhine', RsDewhine);
+
 // AI noise reduction: RNNoise (Xiph; a small recurrent neural network trained on speech and many kinds of noise),
 // compiled to WebAssembly (src/vendor/rnnoise/, BSD licence). The page downloads the .wasm only when someone uses
 // Noise Reduction and passes its bytes in processorOptions.wasm; it is compiled once per audio context. Unlike the
