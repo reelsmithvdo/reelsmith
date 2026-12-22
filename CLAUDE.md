@@ -44,6 +44,8 @@ Live at **https://reelsmithapp.com**. Built and credited by **Algo Matryx** (htt
   (`RS.denoise.preRoll`). Clean Up Audio runs `RS.denoise.findWhine` on the first 2 min and turns it on when it finds
   ≥ 2 tones (none found in clean speech or music tests). On the real clip: tones −26…−29 dB, voice −0.08 dB.
   Why: the AI methods kept the whine as part of the voice and damaged the voice around it.
+  Documented in Help/docs (Audio effects ▸ Noise Reduction) and the `/?tool=denoise` guide; the D1 blog post
+  "remove background noise" doesn't mention it yet.
 - **2026-12-21 — AI Noise Reduction ("Clean Up Audio"):** right-click / Clip menu item renamed from "Reduce Background
   Noise" to **Clean Up Audio** (owner's wish); the effect is still "Noise Reduction". `afx.nr.mode`:
   'ai' = Standard (default): RNNoise (Xiph, ~150 KB WebAssembly in `src/vendor/rnnoise/`; worklet `rs-rnnoise` in
